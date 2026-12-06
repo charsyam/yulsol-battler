@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="여덟 방향과 전투 동작을 재생하는 SD 탑뷰 스프라이트 갤러리">
+  <title>Sprite Lab · SD 탑뷰</title>
+  <link rel="stylesheet" href="gallery.css?v=5">
+  <link rel="stylesheet" href="topdown.css?v=4">
+  <script src="action-ids.js?v=4" defer></script>
+  <script src="facing-directions.js?v=1" defer></script>
+  <script src="combat-pacing.js?v=2" defer></script>
+  <script src="sprite-palettes.js?v=2" defer></script>
+  <script src="collision-editor.js?v=6" defer></script>
+  <script src="topdown.js?v=7" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span class="wordmark"><i aria-hidden="true"></i> Sprite Lab</span>
+      <nav class="topdown-nav" aria-label="갤러리 전환">
+        <label class="style-select">도트 스타일
+          <select id="sprite-style">
+            <option value="refined">레트로 64px</option>
+            <option value="retro">클래식 48px</option>
+            <option value="detail">세밀한 256px</option>
+          </select>
+        </label>
+        <a class="legacy-link" href="play.html">직접 움직이기</a>
+        <a class="legacy-link" href="./">횡스크롤 갤러리</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <header class="intro">
+      <h1 id="gallery-title">레트로 SD 탑뷰 스프라이트</h1>
+      <p>방향과 동작을 선택해 게임에서 사용할 프레임을 살펴보세요.</p>
+    </header>
+    <p id="load-error" role="status" hidden>스프라이트 목록을 불러올 수 없습니다.</p>
+    <section id="gallery" class="gallery" aria-label="탑뷰 스프라이트" hidden>
+      <div class="viewer">
+        <div class="head-controls">
+          <div class="topdown-buttons" id="directions" role="group" aria-label="바라보는 방향"></div>
+          <label id="fx-label" hidden><input type="checkbox" id="show-fx" checked> 공격 FX</label>
+        </div>
+        <div id="stage" class="topdown-stage">
+          <img id="sprite" alt="">
+          <img id="fx" alt="" hidden>
+          <canvas id="collision-canvas" aria-hidden="true" hidden></canvas>
+        </div>
+        <div class="frame-controls">
+          <button type="button" id="play">재생</button>
+          <div class="topdown-buttons" id="frames" role="group" aria-label="프레임 선택"></div>
+        </div>
+        <details class="collision-panel" id="collision-editor">
+          <summary>충돌 박스 편집</summary>
+          <div class="collision-content">
+            <p class="collision-instructions">박스를 끌어서 이동하거나 모서리를 잡아 크기를 바꿀 수 있습니다. 좌표는 발밑 기준점에서 오른쪽과 아래쪽이 양수입니다.</p>
+            <p class="collision-instructions" id="diagonal-box-note" hidden>대각선 공격 박스는 회전하기 전 좌표로 편집합니다.</p>
+            <div class="collision-toolbar">
+              <label for="box-kind">박스 종류</label>
+              <select id="box-kind">
+                <option value="hitbox">공격 판정</option>
+                <option value="hurtbox">피격 판정</option>
+                <option value="body">이동 충돌</option>
+              </select>
+              <label class="collision-check"><input id="box-active" type="checkbox"> 이 프레임에 적용</label>
+            </div>
+            <div class="box-fields" id="box-fields">
+              <label>X <input type="number" step="1" data-box-field="x"></label>
+              <label>Y <input type="number" step="1" data-box-field="y"></label>
+              <label>너비 <input type="number" step="1" min="1" data-box-field="width"></label>
+              <label>높이 <input type="number" step="1" min="1" data-box-field="height"></label>
+            </div>
+            <div class="box-legend" aria-label="박스 색상">
+              <span data-box-color="hitbox">공격</span>
+              <span data-box-color="hurtbox">피격</span>
+              <span data-box-color="body">이동 충돌</span>
+            </div>
+            <div class="collision-toolbar">
+              <button id="box-reset" type="button">이 박스 초기화</button>
+              <button id="box-download" type="button">설정이 포함된 JSON 받기</button>
+              <output id="box-status" aria-live="polite"></output>
+            </div>
+          </div>
+        </details>
+      </div>
+      <aside class="sidebar">
+        <section class="asset-group" aria-labelledby="character-heading">
+          <h2 id="character-heading">직업</h2>
+          <div id="classes" class="topdown-buttons" role="group" aria-label="직업 선택"></div>
+          <fieldset class="palette-settings" id="gallery-palette">
+            <legend>외형 색상</legend>
+            <label>주색 <select data-outfit-color></select></label>
+            <label>장식 <select data-trim-color></select></label>
+          </fieldset>
+        </section>
+        <section class="asset-group" aria-labelledby="action-heading">
+          <h2 id="action-heading">동작</h2>
+          <div id="actions" class="topdown-buttons" role="group" aria-label="동작 선택"></div>
+        </section>
+        <section class="details">
+          <h2 id="sprite-title"></h2>
+          <p id="sprite-meta" class="dimensions"></p>
+          <div class="asset-links">
+            <a class="download" id="sheet-link" download>스프라이트 시트</a>
+            <a id="master-link" download>기준 이미지 PNG</a>
+            <a id="frame-link" download>현재 프레임 PNG</a>
+            <a id="fx-link" download hidden>FX 시트</a>
+            <a id="manifest-link" href="assets/refined/manifest.json">원본 에셋 JSON</a>
+          </div>
+        </section>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>

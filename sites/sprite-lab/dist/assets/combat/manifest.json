@@ -1,0 +1,126 @@
+{
+  "canvas": {
+    "width": 640,
+    "height": 640,
+    "origin": [
+      282,
+      606
+    ]
+  },
+  "facing": "right",
+  "fxAlignment": "Overlay at the same canvas origin as the sprite.",
+  "classes": {
+    "swordsman.png": {
+      "attack": {
+        "sprite": "combat/swordsman-attack.png",
+        "name": "가로 베기",
+        "fx": "combat/swordsman-attack-fx.png"
+      },
+      "guard": {
+        "sprite": "combat/swordsman-guard.png",
+        "name": "몸을 낮추고 다음 공격에 대비하는 방어 자세."
+      },
+      "hit": {
+        "sprite": "combat/swordsman-hit.png",
+        "name": "발을 딛고 충격을 받아 몸이 뒤로 젖혀진 순간."
+      },
+      "knockback": {
+        "sprite": "combat/swordsman-knockback.png",
+        "name": "충격으로 뒤쪽 공중에 밀려난 순간."
+      },
+      "down": {
+        "sprite": "combat/swordsman-down.png",
+        "name": "전투 중 쓰러져 옆으로 누운 자세."
+      },
+      "ultimate": {
+        "sprite": "combat/swordsman-ultimate.png",
+        "name": "황금 반월참",
+        "fx": "combat/swordsman-ultimate-fx.png"
+      }
+    },
+    "mage.png": {
+      "attack": {
+        "sprite": "combat/mage-attack.png",
+        "name": "수정탄",
+        "fx": "combat/mage-attack-fx.png"
+      },
+      "guard": {
+        "sprite": "combat/mage-guard.png",
+        "name": "몸을 낮추고 다음 공격에 대비하는 방어 자세."
+      },
+      "hit": {
+        "sprite": "combat/mage-hit.png",
+        "name": "발을 딛고 충격을 받아 몸이 뒤로 젖혀진 순간."
+      },
+      "knockback": {
+        "sprite": "combat/mage-knockback.png",
+        "name": "충격으로 뒤쪽 공중에 밀려난 순간."
+      },
+      "down": {
+        "sprite": "combat/mage-down.png",
+        "name": "전투 중 쓰러져 옆으로 누운 자세."
+      },
+      "ultimate": {
+        "sprite": "combat/mage-ultimate.png",
+        "name": "별결정 폭발",
+        "fx": "combat/mage-ultimate-fx.png"
+      }
+    },
+    "monk.png": {
+      "attack": {
+        "sprite": "combat/monk-attack.png",
+        "name": "정권 찌르기",
+        "fx": "combat/monk-attack-fx.png"
+      },
+      "guard": {
+        "sprite": "combat/monk-guard.png",
+        "name": "몸을 낮추고 다음 공격에 대비하는 방어 자세."
+      },
+      "hit": {
+        "sprite": "combat/monk-hit.png",
+        "name": "발을 딛고 충격을 받아 몸이 뒤로 젖혀진 순간."
+      },
+      "knockback": {
+        "sprite": "combat/monk-knockback.png",
+        "name": "충격으로 뒤쪽 공중에 밀려난 순간."
+      },
+      "down": {
+        "sprite": "combat/monk-down.png",
+        "name": "전투 중 쓰러져 옆으로 누운 자세."
+      },
+      "ultimate": {
+        "sprite": "combat/monk-ultimate.png",
+        "name": "쌍장 충격파",
+        "fx": "combat/monk-ultimate-fx.png"
+      }
+    },
+    "saint.png": {
+      "attack": {
+        "sprite": "combat/saint-attack.png",
+        "name": "햇살 지팡이",
+        "fx": "combat/saint-attack-fx.png"
+      },
+      "guard": {
+        "sprite": "combat/saint-guard.png",
+        "name": "몸을 낮추고 다음 공격에 대비하는 방어 자세."
+      },
+      "hit": {
+        "sprite": "combat/saint-hit.png",
+        "name": "발을 딛고 충격을 받아 몸이 뒤로 젖혀진 순간."
+      },
+      "knockback": {
+        "sprite": "combat/saint-knockback.png",
+        "name": "충격으로 뒤쪽 공중에 밀려난 순간."
+      },
+      "down": {
+        "sprite": "combat/saint-down.png",
+        "name": "전투 중 쓰러져 옆으로 누운 자세."
+      },
+      "ultimate": {
+        "sprite": "combat/saint-ultimate.png",
+        "name": "태양의 강림",
+        "fx": "combat/saint-ultimate-fx.png"
+      }
+    }
+  }
+}

@@ -1,0 +1,174 @@
+.play-back { color: var(--accent); font-size: .875rem; text-underline-offset: .2rem; }
+.play-main { padding-block: clamp(1.75rem, 4vw, 3.5rem); }
+.play-main .intro { margin-bottom: 1.25rem; }
+.play-main .intro h1 { font-size: clamp(2rem, 5vw, 3.4rem); }
+.play-field { position: relative; background: #21382e; }
+.battle-hud { padding: .7rem .8rem; border-bottom: 1px solid var(--line); }
+.battle-health { display: grid; grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr)); gap: .6rem .9rem; }
+.battle-mana { display: flex; align-items: center; gap: .45rem; margin-top: .5rem; color: #abdfff; font-size: .85rem; }
+.battle-mana progress { width: min(34%, 12rem); height: .55rem; accent-color: #8dc8ff; }
+.battle-mana output { font-variant-numeric: tabular-nums; }
+.reinforcement-status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .75rem; margin-top: .6rem; font-size: .875rem; color: var(--muted); }
+.next-reinforcement { font-variant-numeric: tabular-nums; }
+#storm-pickup-status[data-available] { color: #a7eaff; }
+#attack-growth-status { color: #eed4ff; font-variant-numeric: tabular-nums; }
+#recovery-status { color: #b4deb1; }
+.battle-life { display: grid; row-gap: .32rem; }
+.battle-life header { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .4rem; font-size: .875rem; }
+.battle-life output { font-variant-numeric: tabular-nums; color: var(--muted); }
+.battle-life progress { width: 100%; height: .54rem; border: 0; border-radius: .2rem; background: #3d2f44; accent-color: #f88b88; }
+.battle-life progress::-webkit-progress-bar { border-radius: .2rem; background: #3d2f44; }
+.battle-life progress::-webkit-progress-value { border-radius: .2rem; background: #f88b88; }
+.battle-life progress::-moz-progress-bar { border-radius: .2rem; background: #f88b88; }
+.battle-life.is-elite { color: #ffd387; }
+.battle-life.is-boss { color: #ffb1a4; }
+.battle-life.is-player progress { accent-color: #a9d79b; }
+.battle-life.is-player progress::-webkit-progress-value { background: #a9d79b; }
+.battle-life.is-player progress::-moz-progress-bar { background: #a9d79b; }
+.battle-end {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: .75rem;
+  text-align: center;
+  padding: .85rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: .6rem;
+  background: var(--surface);
+}
+.battle-end p { margin: 0; font-weight: 700; }
+.battle-end button, .battle-formula input {
+  min-height: 2.15rem;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  color: inherit;
+  background: #302637;
+  font: inherit;
+}
+.battle-end button { padding: .35rem .6rem; }
+.battle-upgrade { display: grid; gap: .55rem; padding: .8rem .85rem; border-top: 1px solid var(--accent); }
+.battle-upgrade h2 { margin: 0; font-size: 1rem; color: var(--accent); }
+.upgrade-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .45rem; }
+.upgrade-options button { display: grid; gap: .25rem; justify-items: start; text-align: left; padding: .55rem .6rem; }
+.upgrade-options small { color: var(--muted); font-size: .82rem; }
+#play-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+#play-map:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.play-field.is-paused #play-map { opacity: .55; }
+.play-load {
+  position: absolute;
+  max-width: calc(100% - 1rem);
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: .6rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  color: #f8f2e9;
+  background: var(--surface);
+}
+.play-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  padding: .7rem .85rem;
+  border-top: 1px solid var(--line);
+}
+.play-toolbar p { margin: 0; color: var(--muted); font-size: .875rem; }
+.play-toolbar kbd {
+  padding: .1rem .22rem;
+  border-radius: .2rem;
+  border: 1px solid var(--line);
+  background: #302637;
+  color: #f8f2e9;
+  font: inherit;
+}
+.play-directions { display: none; }
+.play-directions button {
+  width: 2.85rem;
+  height: 2.85rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: #302637;
+  color: inherit;
+  font-size: 1.25rem;
+  touch-action: none;
+  user-select: none;
+}
+.play-directions button[data-held] { border-color: var(--accent); background: #503945; color: var(--accent); }
+.play-directions button:disabled { opacity: .45; }
+.play-directions [data-direction="north"] { grid-column: 2; }
+.play-directions [data-direction="west"] { grid-column: 1; grid-row: 2; }
+.play-directions [data-direction="south"] { grid-column: 2; grid-row: 2; }
+.play-directions [data-direction="east"] { grid-column: 3; grid-row: 2; }
+.play-attacks { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.play-attacks button, .upgrade-options button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 2.55rem;
+  padding: .4rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: #302637;
+  color: inherit;
+  touch-action: manipulation;
+}
+.upgrade-options button { display: grid; }
+.upgrade-options button:hover, .upgrade-options button:focus-visible { border-color: var(--accent); }
+.play-attacks button:hover, .play-attacks button[data-active] { border-color: var(--accent); color: var(--accent); }
+.play-attacks button[data-active] { background: #503945; }
+#play-jump { border-color: #477668; }
+#play-jump[data-active] { border-color: #aadeb3; background: #324b43; color: #d3f5d5; }
+.play-attacks button[data-queued] { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.play-attacks button:disabled { opacity: .45; }
+.skill-cooldown { font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sword-combos { margin: .7rem 0 0; color: var(--muted); font-size: .875rem; line-height: 1.5; }
+.play-attack-feedback { flex-basis: 100%; color: var(--accent); font-size: .875rem; }
+.play-attack-feedback:empty { display: none; }
+.play-sidebar { padding: 1rem; }
+.play-sidebar h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
+.play-sidebar .battle-stat-heading { margin: .9rem 0 .25rem; }
+.battle-stats { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.55; }
+#play-roles { display: grid; gap: .5rem; }
+#play-roles button {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .25rem .65rem;
+  min-height: 3.5rem;
+  border: 1px solid var(--line);
+  border-radius: .46rem;
+  color: inherit;
+  background: #2c2434;
+  text-align: left;
+}
+#play-roles button:hover, #play-roles button[aria-pressed="true"] { border-color: var(--accent); }
+#play-roles button[aria-pressed="true"] { color: var(--accent); background: #3b2c38; }
+#play-roles img { width: 3rem; height: 3rem; image-rendering: pixelated; object-fit: contain; }
+.play-collision { display: flex; gap: .5rem; align-items: center; margin-top: 1rem; color: var(--muted); font-size: .875rem; }
+.play-collision input { margin: 0; accent-color: var(--accent); }
+.battle-formula { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; }
+.battle-formula summary { cursor: pointer; }
+.battle-formula p { margin: .55rem 0; color: var(--muted); font-size: .875rem; line-height: 1.45; }
+.battle-formula label { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .4rem; font-size: .875rem; }
+.battle-formula input { width: 4.75rem; padding: .2rem .35rem; }
+@media (pointer: coarse), (max-width: 50rem) {
+  .play-directions { display: grid; grid-template-columns: repeat(3, 2.85rem); gap: .3rem; }
+  .play-toolbar p { flex-basis: 100%; }
+  .play-attacks { display: grid; }
+}
+@media (max-width: 50rem) {
+  #play-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 30rem) {
+  .battle-health { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

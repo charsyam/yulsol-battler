@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="오리지널 2D RPG 캐릭터의 투명 PNG를 살펴보는 스프라이트 갤러리">
+  <title>Sprite Lab · 캐릭터 갤러리</title>
+  <link rel="stylesheet" href="gallery.css?v=4">
+  <script src="gallery.js?v=3" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span class="wordmark"><i aria-hidden="true"></i> Sprite Lab</span>
+      <a class="masthead-label" href="topdown.html">SD 탑뷰 갤러리</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <header class="intro">
+      <h1>길 위의 모험가들</h1>
+      <p>레트로 2D RPG를 위한 오리지널 캐릭터 컬렉션</p>
+    </header>
+
+    <section class="gallery" aria-label="스프라이트 갤러리">
+      <div class="viewer">
+        <section class="combat-controls" id="combat-controls" aria-labelledby="combat-heading" hidden>
+          <h2 id="combat-heading">전투 동작</h2>
+          <div id="combat-actions" role="group" aria-label="전투 동작 선택"></div>
+          <div class="effect-controls" id="effect-controls" hidden>
+            <label><input id="effect-toggle" type="checkbox" checked> 공격 FX 표시</label>
+            <a id="effect-download" download>FX PNG 다운로드</a>
+          </div>
+        </section>
+        <div class="stage" id="stage" data-background="grid">
+          <div class="stage-inner" id="stage-inner">
+            <img id="preview" alt="">
+            <img id="effect-preview" alt="" hidden>
+            <p class="image-error" id="image-error" role="status" hidden>이미지를 불러올 수 없습니다.</p>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="controls" id="backgrounds" role="group" aria-label="배경 선택">
+            <button type="button" class="swatch grid" data-background="grid" aria-label="격자 배경" aria-pressed="true"></button>
+            <button type="button" class="swatch dark" data-background="dark" aria-label="어두운 배경" aria-pressed="false"></button>
+            <button type="button" class="swatch light" data-background="light" aria-label="밝은 배경" aria-pressed="false"></button>
+          </div>
+          <div class="controls zoom" id="zoom" role="group" aria-label="이미지 배율">
+            <button id="zoom-out" type="button" aria-label="축소">−</button>
+            <output id="zoom-label" aria-live="polite">100%</output>
+            <button id="zoom-in" type="button" aria-label="확대">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="details" aria-live="polite">
+          <h2 id="asset-title"></h2>
+          <p id="asset-description"></p>
+          <p id="asset-dimensions" class="dimensions"></p>
+          <p id="asset-source" class="source" hidden>기준 원본 <a id="source-link"></a></p>
+          <a class="download" id="download" download>PNG 다운로드</a>
+        </div>
+        <nav aria-label="이미지 선택">
+          <section class="asset-group" aria-labelledby="classes-heading">
+            <h3 id="classes-heading">직업 변형</h3>
+            <div id="classes" class="assets"></div>
+          </section>
+          <section class="asset-group" aria-labelledby="masters-heading">
+            <h3 id="masters-heading">기준 원본</h3>
+            <div id="masters" class="assets"></div>
+          </section>
+        </nav>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
