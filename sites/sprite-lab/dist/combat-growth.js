@@ -14,6 +14,17 @@ class CombatGrowth {
 
   reinforcementStats(base, wave) { return this.grow(base, wave, this.reinforcementGain); }
 
+  reinforcementCount(wave, boss, weights) {
+    const extra = Number(boss);
+    const available = weights.slice(0, 1 + Math.min(7 - extra, Math.floor(wave / 4)));
+    let roll = Math.floor(Math.random() * available.reduce((total, weight) => total + weight, 0));
+    for (const [index, weight] of available.entries()) {
+      if (roll < weight) return 3 + index + extra;
+      roll -= weight;
+    }
+    return 3 + extra;
+  }
+
   grow(base, step, gains) {
     const stats = { ...base };
     for (const [stat, gain] of Object.entries(gains)) stats[stat] = base[stat] + step * gain;

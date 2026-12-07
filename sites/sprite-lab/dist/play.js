@@ -1,4 +1,5 @@
 const assetRoot = "assets/refined/";
+const onlineMode = new URLSearchParams(location.search).get("online") === "1";
 const canvas = document.querySelector("#play-map");
 const display = canvas.getContext("2d", { alpha: false });
 const backBuffer = document.createElement("canvas");
@@ -10,80 +11,124 @@ const notice = document.querySelector("#play-load");
 const collisionToggle = document.querySelector("#play-boxes");
 const directionButtons = Array.from(document.querySelectorAll("[data-direction]"));
 const attackButtons = Array.from(document.querySelectorAll("[data-action]"));
+const potionBar = document.querySelector(".potion-bar");
+const potionButtons = Array.from(document.querySelectorAll("[data-potion-slot]"));
+const potionFeedback = document.querySelector("#online-item-feedback");
+let localPotionFeedbackTime = 0;
 const W = canvas.width;
 const H = canvas.height;
+const camera = { x: 0, y: 0 };
 
 const cardinalVectors = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const diagonal = Math.SQRT1_2;
 const playerAttackSpread = Object.freeze({ reach: 1.18, angle: Math.PI / 4, sideOpacity: .74 });
+const practiceAttackRangeScale = .85;
 const vectors = { ...cardinalVectors, northeast: [diagonal, -diagonal], northwest: [-diagonal, -diagonal],
   southeast: [diagonal, diagonal], southwest: [-diagonal, diagonal] };
 const attackDirections = Object.keys(vectors);
 const attackDirectionOrder = Object.fromEntries(attackDirections.map(preferred =>
   [preferred, [preferred, ...attackDirections.filter(direction => direction !== preferred)]]));
-const keyDirections = {
-  ArrowUp: "north", ArrowDown: "south", ArrowLeft: "west", ArrowRight: "east",
-  w: "north", x: "south", q: "west", f: "east",
-};
-const keyActions = { a: ACTION.ATTACK, e: ACTION.LAUNCH, s: ACTION.ULTIMATE, d: ACTION.SUPER };
-const imeKeys = { "ㅁ": "a", "ㄷ": "e", "ㄴ": "s", "ㅇ": "d", "ㅈ": "w", "ㅂ": "q", "ㅌ": "x", "ㄹ": "f" };
 const field = { left: 18, top: 48, right: W - 18, bottom: H - 15 };
-const obstacles = [
+let obstacles = [
   { x: 319, y: 90, width: 36, height: 24, art: "planter" },
   { x: 188, y: 113, width: 56, height: 23, art: "fountain" },
   { x: 81, y: 162, width: 36, height: 22, art: "crates" },
 ];
-const targets = [{ x: 274, y: 211, flash: 0 }, { x: 146, y: 202, flash: 0 }];
-const scenery = [
-  ...obstacles.map(prop => ({ depth: prop.y + prop.height, draw: () => paintProp(prop) })),
-  ...targets.map(target => ({ depth: target.y, draw: () => paintTarget(target) })),
-].sort((a, b) => a.depth - b.depth);
+const practiceTargets = [{ x: 274, y: 211, flash: 0 }, { x: 146, y: 202, flash: 0 }];
+let targets = practiceTargets;
+let arenaObstacles = obstacles;
+let openGates = 0;
+let scenery = makeScenery();
+
+function makeScenery(theme) {
+  return [
+    ...obstacles.filter(prop => !wildsObstacle(prop)).map(prop => Object.hasOwn(scenerySprites, prop.art)
+      ? natureProp(prop.art, prop.x + prop.width / 2, prop.y + prop.height, prop.art === "oak" ? .93 : .82, false, theme)
+      : { x: prop.x, y: prop.y, width: prop.width, depth: prop.y + prop.height, draw: () => paintProp(prop) }),
+    ...targets.map(target => ({ x: target.x - 14, y: target.y - 32, width: 28, depth: target.y,
+      draw: () => paintTarget(target) })),
+  ].sort((a, b) => a.depth - b.depth);
+}
 
 function fill(surface, color, x, y, width, height) {
   surface.fillStyle = color;
   surface.fillRect(x, y, width, height);
 }
 
-function makeTerrain() {
+const terrainPalettes = {
+  garden: {
+    ground: ["#304637", "#354b38", "#354836", "#324835"], flecks: ["#445a41", "#506647"],
+    edge: "#293c31", trim: "#777b59", grout: "#546047", stones: ["#7d7c60", "#77785d", "#828164", "#747760"],
+    shine: "#909074", chips: "#666d58", wall: ["#1e302a", "#526054", "#6e7863", "#3a5243"],
+  },
+  quarry: {
+    ground: ["#67503b", "#70583f", "#6b523b", "#765b41"], flecks: ["#896a48", "#9b7850"],
+    edge: "#4a3b31", trim: "#a17b52", grout: "#7c6049", stones: ["#be9769", "#ba9264", "#c09b70", "#b58b60"],
+    shine: "#d4ab79", chips: "#98764f", wall: ["#382d28", "#8c6247", "#b0845d", "#694d3b"],
+  },
+  marsh: {
+    ground: ["#2e403e", "#304544", "#334947", "#364846"], flecks: ["#415e58", "#666675"],
+    edge: "#273a3a", grout: "#485a56", stones: ["#637772", "#60756f", "#6c7d76", "#6b7480"],
+  },
+  glacier: {
+    ground: ["#879eb2", "#91a9bc", "#8aa4b8", "#91acbf"], flecks: ["#adc1ce", "#668ba7"],
+    edge: "#56758e", grout: "#688ba3", stones: ["#b3cbdb", "#a0bdcf", "#bcd3df", "#9ab6cb"],
+  },
+  ruins: {
+    ground: ["#303745", "#353d4b", "#343a48", "#39414e"], flecks: ["#454d5c", "#566075"],
+    edge: "#252d3b", trim: "#687582", grout: "#505966", stones: ["#6c7b89", "#647382", "#758291", "#687586"],
+    shine: "#8799a3", chips: "#566371", wall: ["#202634", "#4d5869", "#69798a", "#3b4655"],
+  },
+};
+
+function makeTerrain(layout = {}) {
+  const { seed: layoutSeed = 0, theme = "garden", width: mapWidth = W, height: mapHeight = H,
+    floor = [{ x: 122, y: 52, width: W - 237, height: H - 77 }] } = layout;
+  const palette = terrainPalettes[theme] ?? terrainPalettes.garden;
   const art = document.createElement("canvas");
-  art.width = W;
-  art.height = H;
+  art.width = mapWidth;
+  art.height = mapHeight;
   const ground = art.getContext("2d");
-  fill(ground, "#273c30", 0, 0, W, H);
-  const grasses = ["#304637", "#354b38", "#354836", "#324835"];
-  for (let y = 0; y < H; y += 12) {
-    for (let x = 0; x < W; x += 12) {
-      const seed = x * 17 + y * 23 + x * y * 5;
-      fill(ground, grasses[Math.floor(seed / 7) % grasses.length], x, y, 12, 12);
+  for (let y = 0; y < mapHeight; y += 12) {
+    for (let x = 0; x < mapWidth; x += 12) {
+      const surface = mapWidth > W ? (x < 472 ? terrainPalettes.garden : x < 936 ? terrainPalettes.quarry : palette) : palette;
+      const seed = x * 17 + y * 23 + x * y * 5 + (layoutSeed % 127);
+      fill(ground, surface.ground[Math.floor(seed / 7) % surface.ground.length], x, y, 12, 12);
       if (seed % 7 < 2) {
-        fill(ground, "#445a41", x + 3, y + 8, 3, 1);
-        fill(ground, "#506647", x + 4, y + 6, 1, 2);
+        fill(ground, surface.flecks[0], x + 3, y + 8, 3, 1);
+        fill(ground, surface.flecks[1], x + 4, y + 6, 1, 2);
       }
     }
   }
 
-  fill(ground, "#293c31", 118, 53, 203, 182);
-  fill(ground, "#777b59", 122, 52, 195, 179);
-  fill(ground, "#546047", 126, 56, 187, 171);
-  for (let y = 58, row = 0; y < 226; y += 12, row += 1) {
-    const stones = ["#7d7c60", "#77785d", "#828164", "#747760"];
-    for (let x = 128; x < 313; x += 15) {
-      const next = Math.min(313 - x, 14);
-      const stone = stones[(row * 7 + Math.floor(x / 15) * 3) % stones.length];
-      fill(ground, stone, x, y, next, 11);
-      fill(ground, "#909074", x + 1, y + 1, Math.max(0, next - 3), 1);
-      if ((x + y) % 5 === 0) fill(ground, "#666d58", x + 2, y + 8, 3, 1);
+  for (const { x: left, y: top, width, height } of floor) {
+    const right = left + width - 4;
+    const bottom = top + height - 4;
+    fill(ground, palette.edge, left - 4, top + 1, width + 8, height + 3);
+    fill(ground, palette.trim, left, top, width, height);
+    fill(ground, palette.grout, left + 4, top + 4, width - 8, height - 8);
+    for (let y = top + 6, row = 0; y < bottom; y += 12, row += 1) {
+      const tileHeight = Math.min(bottom - y, 11);
+      for (let x = left + 6; x < right; x += 15) {
+        const tileWidth = Math.min(right - x, 14);
+        const stone = palette.stones[(row * 7 + Math.floor(x / 15) * 3) % palette.stones.length];
+        fill(ground, stone, x, y, tileWidth, tileHeight);
+        fill(ground, palette.shine, x + 1, y + 1, Math.max(0, tileWidth - 3), 1);
+        if (tileWidth >= 5 && tileHeight > 8 && (x + y) % 5 === 0) fill(ground, palette.chips, x + 2, y + 8, 3, 1);
+      }
     }
   }
 
-  for (let x = 8; x < W - 8; x += 16) {
-    fill(ground, "#1e302a", x, 26, 15, 13);
-    fill(ground, "#526054", x, 21, 15, 10);
-    fill(ground, "#6e7863", x + 1, 21, 13, 2);
-    fill(ground, "#3a5243", x + 1, 32, 13, 4);
+  for (let x = 8; x < mapWidth - 8; x += 16) {
+    fill(ground, palette.wall[0], x, 26, 15, 13);
+    fill(ground, palette.wall[1], x, 21, 15, 10);
+    fill(ground, palette.wall[2], x + 1, 21, 13, 2);
+    fill(ground, palette.wall[3], x + 1, 32, 13, 4);
   }
 
-  for (const [x, y] of [[34, 68], [59, 105], [371, 75], [386, 153], [45, 218], [380, 211]]) {
+  if (theme !== "garden") return art;
+  for (const [x, y] of [[34, 68], [59, 105], [371, 75], [386, 153], [45, 218], [380, 211],
+    [W - 57, 105], [W - 52, H - 54], [104, H - 34]]) {
     fill(ground, "#263d32", x, y + 4, 19, 6);
     fill(ground, "#425f45", x + 2, y, 15, 6);
     fill(ground, "#537353", x + 5, y - 2, 9, 4);
@@ -98,10 +143,47 @@ function makeTerrain() {
   return art;
 }
 
-const terrain = makeTerrain();
+let terrain = makeTerrain();
+
+function installArena(layout, mode = "survival") {
+  const scenario = mode === "scenario";
+  arenaObstacles = layout.obstacles;
+  terrain = scenario ? new ScenarioTerrain(layout) : makeTerrain(layout);
+  field.right = terrain.width - 18;
+  field.bottom = terrain.height - 15;
+  targets = mode === "survival" ? practiceTargets : [];
+  openGates = -1;
+  setOpenGates(0);
+  if (!onlineMode) rebuildNavigation();
+}
+
+function setOpenGates(stage) {
+  if (stage === openGates) return;
+  openGates = stage;
+  obstacles = arenaObstacles.filter(prop => !prop.gate || prop.gate > stage);
+  scenery = makeScenery(terrain.theme);
+}
 
 function paintProp(prop) {
   const { x, y, width, height, art } = prop;
+  if (art === "wall" || art === "gate") {
+    const gate = art === "gate";
+    fill(ctx, "#1e272e", x - 2, y, width + 4, height);
+    fill(ctx, gate ? "#242232" : "#494b54", x + 2, y, width - 4, height);
+    if (gate) {
+      for (let bar = x + 6; bar < x + width - 4; bar += 7) {
+        fill(ctx, "#ad8159", bar, y + 2, 3, height - 4);
+      }
+      fill(ctx, "#d39d62", x + 2, y + height / 2 - 3, width - 4, 6);
+    } else {
+      const start = y + 2 + 13 * Math.max(0, Math.floor((camera.y - y - 2) / 13));
+      for (let stone = start; stone < Math.min(y + height, camera.y + H + 5); stone += 13) {
+        fill(ctx, "#71747c", x + 3, stone, width - 6, Math.min(2, y + height - stone));
+        fill(ctx, "#32353d", x + 16 + (stone % 2) * 5, stone, 1, Math.min(11, y + height - stone));
+      }
+    }
+    return;
+  }
   fill(ctx, "#232f2c", x - 2, y + height - 3, width + 4, 7);
   if (art === "fountain") {
     fill(ctx, "#3e4a45", x, y - 5, width, height + 5);
@@ -168,8 +250,17 @@ const profiles = {
   saint: { str: 5, int: 5, luck: 4, speed: 81, mp: 96, armor: 3, ward: 4, attack: 1.1, ultimate: 2.4, [ACTION.SANCTUARY]: 1.7 },
 };
 const maxPlayerHP = 200;
-const maxEnemyHP = 10;
-const reinforcementInterval = 10000;
+let activeCharacter;
+let practiceSettings = {
+  combat: { criticalPerLuck: .5, criticalCap: 15, evasionPerLuck: .5, evasionCap: 50 },
+  drops: { survival: 20, elite: 45, boss: 100 },
+  waveWeights: [1, 3, 5, 7, 9, 11, 13, 15],
+  timings: { waveSeconds: 10, stormSeconds: combatPacing.stormDropInterval / 1000,
+    growthDurationSeconds: combatPacing.attackGrowthDuration / 1000,
+    growthCooldownSeconds: combatPacing.attackGrowthDropCooldown / 1000 },
+};
+
+const maxEnemyHP = 14;
 const recoveryPerSecond = 10;
 const cooldowns = Object.fromEntries(
   Array.from(actionBehaviors.values()).filter(action => action.cooldown > 0).map(action => [action.id, 0]),
@@ -208,7 +299,7 @@ const attackGrowthStatus = document.querySelector("#attack-growth-status");
 const attackGrowth = new AttackGrowthPickup(combatPacing.attackGrowthDuration, combatPacing.attackGrowthDropCooldown);
 const attackFeedback = document.querySelector("#play-attack-feedback");
 const comboFeedback = document.querySelector("#play-combo");
-const playerCombo = new AttackCombo(combatPacing.comboInputWindow);
+const playerCombo = new AttackCombo();
 const battleEnd = document.querySelector("#battle-end");
 const pausePanel = document.querySelector("#play-paused");
 const upgradePanel = document.querySelector("#battle-upgrade");
@@ -220,7 +311,6 @@ const resumeButton = document.querySelector("#play-resume");
 const jumpButton = document.querySelector("#play-jump");
 const swordCombos = document.querySelector("#sword-combos");
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-const statsPanel = document.querySelector("#battle-stats");
 const growthPanel = document.querySelector("#battle-growth");
 const mpGauge = document.querySelector("#battle-mp-gauge");
 const mpCount = document.querySelector("#battle-mp-count");
@@ -230,6 +320,7 @@ const multiplierInputs = {
 };
 const player = createActor(null, spawn, maxPlayerHP);
 let enemies = [];
+let onlineBattle;
 let enemyCollisionGrid;
 let order = 0;
 let kit;
@@ -238,7 +329,7 @@ let storageKey;
 let previousTime;
 let lastTap;
 let result;
-let untilReinforcement = reinforcementInterval;
+let untilReinforcement;
 let paused = false;
 let hitStop = 0;
 let shake = 0;
@@ -294,7 +385,7 @@ function createActor(role, position, maxHP) {
   const maxMP = profiles[role]?.mp ?? 0;
   return {
     role, ...position, maxHP, hp: maxHP, maxMP, mp: maxMP, stats: null, growthRank: 0,
-    direction: "south", encounter: null, pattern: 0, palette: defaultPalette,
+    direction: "south", encounter: null, knockbackImmune: false, pattern: 0, palette: defaultPalette,
     motion: ACTION.IDLE, pose: 0, time: 0, flash: 0, immune: 0, impact: null, retire: 0, lastHitChain: null,
     sequence: null, readyIn: 0, recoveryIn: 0, repathIn: 0, waypoint: null, air: null, elevation: 0, shove: null,
   };
@@ -316,8 +407,8 @@ function clipFor(actor, motion = actor.motion, direction = actor.direction) {
 
 function frameBox(actor, motion, direction, pose, kind) {
   const fallback = clipFor(actor, motion, direction).frames[pose].boxes[kind];
-  const local = actor === player && savedBoxes[[actor.role, direction, motion, pose].join("/")];
-  const override = local && Object.hasOwn(local, kind) ? local : actor === player
+  const local = !onlineMode && actor === player && savedBoxes[[actor.role, direction, motion, pose].join("/")];
+  const override = local && Object.hasOwn(local, kind) ? local : !onlineMode && actor === player
     && savedBoxes[[actor.role, spriteDirection(direction), motion, pose].join("/")];
   if (!override || !Object.hasOwn(override, kind)) return fallback;
   const box = override[kind];
@@ -338,7 +429,8 @@ function worldBox(actor, box) {
 }
 
 function currentBox(actor, kind) {
-  if (kind === "hitbox" && (diagonalFacing[actor.direction] || comboSteps.get(actor.motion)?.dash || actor.motion === ACTION.AIR_ATTACK)) {
+  const step = comboSteps.get(actor.motion);
+  if (kind === "hitbox" && (diagonalFacing[actor.direction] || step?.dash || step?.air)) {
     const effect = attackEffect(actor);
     return effect?.active ? effect.bounds : null;
   }
@@ -454,6 +546,12 @@ function orientEffect(effect, angle, pivotX, pivotY) {
     bounds: { x: mid.x - width / 2, y: mid.y - height / 2, width, height } };
 }
 
+function attackRangeScale(actor) {
+  return actor === player || actor.onlinePeer
+    ? onlineBattle?.playerAttackRangeScale ?? practiceAttackRangeScale
+    : 1;
+}
+
 function attackEffect(actor, motion = actor.motion, direction = actor.direction, pose = actor.pose) {
   if (!isAttack(motion)) return null;
   const clip = clipFor(actor, motion, direction);
@@ -474,23 +572,31 @@ function attackEffect(actor, motion = actor.motion, direction = actor.direction,
     box = { x: peak.box.x + Math.round((peak.box.width - width) / 2),
       y: peak.box.y + Math.round((peak.box.height - height) / 2), width, height };
   }
-  const lift = Math.round(actor.elevation);
+  const air = comboSteps.get(motion)?.air;
+  const lift = Math.round(actor.elevation * (air ? .45 : 1));
   const [dx, dy] = cardinalVectors[spriteDirection(direction)];
-  const reach = actor === player && motion !== ACTION.WHIRLWIND ? playerAttackSpread.reach : 1;
-  const baseHeight = box.height + (motion === ACTION.AIR_ATTACK ? lift : 0);
+  const playerOwned = actor === player || actor.onlinePeer;
+  const basic = comboSteps.has(motion);
+  const baseReach = playerOwned && !air && motion !== ACTION.WHIRLWIND ? playerAttackSpread.reach : 1;
+  const reach = baseReach * (playerOwned && basic && !air ? onlineBattle?.basicReachScale ?? 1 : 1);
+  const baseHeight = box.height + (air ? lift : 0);
   const width = box.width * (dx ? reach : 1);
   const height = baseHeight * (dy ? reach : 1);
+  const scale = (air ? 1 : actor.surgeScale ?? 1) * attackRangeScale(actor);
+  const pivotX = Math.round(actor.x);
+  const pivotY = Math.round(actor.y) - lift - 15;
   const effect = { path: peak.path, source, sourcePose, active: Boolean(active),
-    bounds: { x: Math.round(actor.x) + box.x + (dx < 0 ? box.width - width : 0),
-      y: Math.round(actor.y) + box.y - lift + (dy < 0 ? baseHeight - height : 0), width, height } };
+    bounds: { x: pivotX + (box.x + (dx < 0 ? box.width - width : 0)) * scale,
+      y: pivotY + (box.y + 15 + (dy < 0 ? baseHeight - height : 0)) * scale,
+      width: width * scale, height: height * scale } };
   const angle = motion === ACTION.WHIRLWIND ? 0 : diagonalFacing[direction]?.angle;
-  return orientEffect(effect, angle, Math.round(actor.x), Math.round(actor.y) - lift - 15);
+  return orientEffect(effect, angle, pivotX, pivotY);
 }
 
 function attackEffects(actor) {
   const forward = attackEffect(actor);
   if (!forward) return [];
-  if (actor !== player || !actor.sequence?.cast?.spread || actor.motion === ACTION.WHIRLWIND) return [forward];
+  if ((actor !== player && !actor.onlinePeer) || !actor.sequence?.cast?.spread || actor.motion === ACTION.WHIRLWIND) return [forward];
   const pivotX = Math.round(actor.x);
   const pivotY = Math.round(actor.y) - Math.round(actor.elevation) - 15;
   const side = { path: forward.path, source: forward.source, sourcePose: forward.sourcePose, active: forward.active,
@@ -565,7 +671,16 @@ function drawEffect(effect) {
 }
 
 function drawAttackEffect(actor) {
-  const effects = characterCombat[actor.role].action(actor.motion).projectile ? [] : attackEffects(actor);
+  const projectile = characterCombat[actor.role].action(actor.motion).projectile;
+  if (projectile && comboSteps.get(actor.motion)?.air && (actor.pose === 1 || actor.pose === 2)) {
+    const [dx, dy] = vectors[actor.direction];
+    const reach = 20 * attackRangeScale(actor);
+    const x = actor.x + dx * reach;
+    const y = actor.y - actor.elevation * .45 - 16 + dy * reach;
+    fill(ctx, "#8d7df3", Math.round(x) - 3, Math.round(y) - 3, 7, 7);
+    fill(ctx, "#e1dcff", Math.round(x) - 2, Math.round(y) - 1, 5, 3);
+  }
+  const effects = projectile ? [] : attackEffects(actor);
   if (!effects.length) {
     if (actor !== player && isAttack(actor.motion) && actor.pose === 0) {
       const [dx, dy] = vectors[actor.direction];
@@ -593,7 +708,7 @@ function outlineAttackEffect(effect) {
 
 function drawAttackHitbox(actor) {
   if (characterCombat[actor.role].action(actor.motion).projectile) return;
-  if (actor === player && isAttack(actor.motion)) {
+  if ((actor === player || actor.onlinePeer) && isAttack(actor.motion)) {
     for (const effect of attackEffects(actor)) {
       if (effect.active) outlineAttackEffect(effect);
     }
@@ -625,15 +740,23 @@ function mageShot(actor, motion, direction) {
   const thickness = Math.min(breadth, ultimate || clip.comboFx ? 13 : 8);
   const reach = actor === player ? playerAttackSpread.reach : 1;
   const mountX = Math.round(actor.x) + lane.x;
-  const mountY = Math.round(actor.y) - Math.round(actor.elevation) + lane.y;
+  const air = comboSteps.get(motion)?.air;
+  const elevation = Math.round(actor.elevation * (air ? .45 : 1));
+  const mountY = Math.round(actor.y) - elevation + lane.y;
   const x = sourceX ? mountX + (sourceX > 0 ? length / 2 : lane.width - length / 2) : mountX + lane.width / 2;
   const y = sourceY ? mountY + (sourceY > 0 ? length / 2 : lane.height - length / 2) : mountY + lane.height / 2;
   const angle = diagonalFacing[direction]?.angle;
-  const origin = rotatePoint(x, y, angle, Math.round(actor.x), Math.round(actor.y - actor.elevation) - 15);
+  const pivotX = air ? actor.x : Math.round(actor.x);
+  const pivotY = air ? actor.y - elevation - 16 : Math.round(actor.y - actor.elevation) - 15;
+  const origin = air ? { x: pivotX + dx * 12, y: pivotY + dy * 12 }
+    : rotatePoint(x, y, angle, pivotX, pivotY);
+  const scale = attackRangeScale(actor);
   return {
-    actor, motion, release, active: Boolean(best), ...origin, dx, dy, angle,
-    width: sourceX ? length : thickness, height: sourceX ? thickness : length,
-    remaining: Math.max(0, span * reach - length), speed: ultimate ? 149 : 126,
+    actor, motion, release, active: Boolean(best), dx, dy, angle,
+    x: pivotX + (origin.x - pivotX) * scale, y: pivotY + (origin.y - pivotY) * scale,
+    width: (sourceX ? length : thickness) * scale, height: (sourceX ? thickness : length) * scale,
+    remaining: (air ? airBoltFlight : Math.max(0, span * reach - length)) * scale,
+    speed: air || comboSteps.get(motion)?.index > 0 ? comboBoltSpeed : ultimate ? 149 : 126,
     path: boltPeak.path, source: boltPeak.mask, sourcePose: boltPeak.pose,
     burst: ultimate ? { path: peak.path, source: peak.mask, sourcePose: peak.pose } : null,
   };
@@ -649,8 +772,10 @@ function projectileEffect(shot) {
 
 function burstShot(shot) {
   if (!shot.burst) return;
+  const scale = attackRangeScale(shot.actor);
   bursts.push({ remaining: 190, effect: { ...shot.burst, opacity: shot.opacity,
-    bounds: { x: Math.round(shot.x) - 17, y: Math.round(shot.y) - 14, width: 34, height: 28 } } });
+    bounds: { x: Math.round(shot.x) - 17 * scale, y: Math.round(shot.y) - 14 * scale,
+      width: 34 * scale, height: 28 * scale } } });
 }
 
 function advanceShot(shot, elapsed) {
@@ -699,10 +824,18 @@ function advanceProjectiles(elapsed) {
   });
 }
 
+const criticalNumberLifetime = 630;
+
 function drawImpact(actor) {
   if (!actor.impact || actor.flash <= 0) return;
   const { x, y } = actor.impact;
   const distance = Math.round(3 + (210 - actor.flash) / 33);
+  if (actor.impact.critical) {
+    fill(ctx, "#ffc360", x - distance - 4, y - 3, 6, 2);
+    fill(ctx, "#ffc360", x + distance - 1, y + 3, 6, 2);
+    fill(ctx, "#fff1a6", x - 1, y - distance - 3, 3, 5);
+    fill(ctx, "#fff1a6", x - 1, y + distance - 1, 3, 5);
+  }
   const color = actor.flash > 90 ? "#fff0b5" : "#ffad81";
   fill(ctx, color, x - distance, y - 1, 4, 2);
   fill(ctx, color, x + distance - 2, y + 1, 4, 2);
@@ -711,30 +844,56 @@ function drawImpact(actor) {
 }
 
 function drawDamageNumbers() {
-  ctx.font = "bold 10px monospace";
+  if (!damageNumbers.length) return;
+  ctx.save();
   ctx.textAlign = "center";
-  ctx.lineWidth = 2;
   for (const number of damageNumbers) {
-    const y = number.y - Math.round((510 - number.remaining) / 24);
-    const label = String(number.amount) + (number.critical ? "!" : "");
+    const critical = number.critical;
+    const lifetime = critical ? criticalNumberLifetime : 510;
+    if (number.x < camera.x - 32 || number.x > camera.x + W + 32 ||
+        number.y < camera.y - 12 || number.y > camera.y + H + 32) continue;
+    const y = Math.max(camera.y + 14, number.y - Math.round((lifetime - number.remaining) / 24));
+    const label = critical ? (typeof number.amount === "number" ? "치명타 " + number.amount : "치명타") : String(number.amount);
+    ctx.font = critical ? "bold 14px sans-serif" : "bold 10px monospace";
+    ctx.lineWidth = critical ? 3 : 2;
+    const half = critical ? ctx.measureText(label).width / 2 + 2 : 0;
+    const x = critical ? Math.max(camera.x + half, Math.min(camera.x + W - half, number.x)) : number.x;
     ctx.globalAlpha = Math.min(1, number.remaining / 145);
     ctx.strokeStyle = "#30202f";
-    ctx.fillStyle = number.color;
-    ctx.strokeText(label, number.x, y);
-    ctx.fillText(label, number.x, y);
+    ctx.fillStyle = critical ? "#ffcf57" : number.color;
+    ctx.strokeText(label, x, y);
+    ctx.fillText(label, x, y);
   }
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function drawActor(actor) {
   const { sheet, pose } = visibleFrame(actor);
   const x = Math.round(actor.x);
   const y = Math.round(actor.y);
-  const shadow = Math.max(4, 9 - Math.round(actor.elevation / 6));
+  const shadow = Math.round(Math.max(4, 9 - Math.round(actor.elevation / 6)) * (actor.monster?.scale ?? 1));
   fill(ctx, "#182c2680", x - shadow, y - 1, shadow * 2, actor.elevation > 8 ? 3 : 5);
+  const surged = actor.surgeScale > 1 && actor.hp;
+  if (surged) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, y + 1, 17, 7, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = "#e5912b4d";
+    ctx.fill();
+    ctx.strokeStyle = "#ffc35f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    for (const [dx, dy] of [[-14, -8], [12, -12], [-7, -22], [8, -30]]) {
+      fill(ctx, "#ffe699", x + dx, y + dy, 2, 3);
+    }
+  }
   if (actor.encounter && actor.hp) {
-    outlineBox({ x: x - 11, y: y - 3, width: 22, height: 6 }, actor.encounter.color);
-    if (actor.encounter === ENCOUNTER.BOSS) fill(ctx, actor.encounter.color, x - 3, y - 53, 7, 3);
+    const marker = actor.monster?.boss ? 34 : 22;
+    outlineBox({ x: x - marker / 2, y: y - 3, width: marker, height: 6 }, actor.encounter.color);
+    if (actor.encounter === ENCOUNTER.BOSS || actor.monster?.boss) {
+      fill(ctx, actor.encounter.color, x - 3, y - (actor.monster?.height ?? 49) - 4, 7, 3);
+    }
   }
   if (actor.air && actor.air.elapsed < 88) {
     const scatter = Math.round(actor.air.elapsed / 18);
@@ -742,25 +901,41 @@ function drawActor(actor) {
     fill(ctx, "#b6a77b", x + 6 + scatter, y + 1, 3, 1);
   }
   if (actor.flash > 0 && Math.floor(actor.flash / 42) % 2) ctx.globalAlpha = .7;
-  drawSheet(sheet, pose, x, y - Math.round(actor.elevation), actor);
+  if (actor.motion === ACTION.ROLL && actor.rollProgress < 1) {
+    ctx.save();
+    ctx.translate(x, y - 14);
+    ctx.rotate((vectors[actor.direction][0] < 0 ? -1 : 1) * actor.rollProgress * Math.PI * 2);
+    ctx.scale(.84, .74);
+    drawSheet(sheet, pose, 0, 14, actor);
+    ctx.restore();
+  } else if (!drawMonster(actor, x, y - Math.round(actor.elevation))) {
+    drawSheet(sheet, pose, x, y - Math.round(actor.elevation), actor);
+  }
   ctx.globalAlpha = 1;
-  if (invulnerable(actor)) {
+  if (surged || invulnerable(actor)) {
     ctx.beginPath();
     ctx.ellipse(x, y - 16, 15, 19, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "#e6f8ff94";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = surged ? "#ffdc8cca" : "#e6f8ff94";
+    ctx.lineWidth = surged ? 1.5 : 1;
     ctx.stroke();
   }
 }
 
 function drawScene(actors) {
-  const ordered = actors.slice().sort((first, second) => first.y - second.y);
+  const ordered = actors.filter(actor => actor.x >= camera.x - 80 && actor.x <= camera.x + W + 80
+    && actor.y >= camera.y - 40 && actor.y <= camera.y + H + 128).sort((first, second) => first.y - second.y);
+  const visibleScenery = scenery.filter(prop => prop.x + prop.width >= camera.x - 12 && prop.x <= camera.x + W + 12
+    && prop.depth >= camera.y - 6 && prop.y <= camera.y + H + 16);
+  if (terrain instanceof ScenarioTerrain) {
+    visibleScenery.push(...terrain.visibleProps(camera));
+    visibleScenery.sort((a, b) => a.depth - b.depth);
+  }
   let propIndex = 0;
   for (const actor of ordered) {
-    while (propIndex < scenery.length && scenery[propIndex].depth <= actor.y) scenery[propIndex++].draw();
+    while (propIndex < visibleScenery.length && visibleScenery[propIndex].depth <= actor.y) visibleScenery[propIndex++].draw();
     drawActor(actor);
   }
-  while (propIndex < scenery.length) scenery[propIndex++].draw();
+  while (propIndex < visibleScenery.length) visibleScenery[propIndex++].draw();
 }
 
 function useCompactHealthBars() {
@@ -772,50 +947,73 @@ function useCompactHealthBars() {
   return false;
 }
 
+function drawArenaGround() {
+  if (terrain instanceof ScenarioTerrain) terrain.draw(ctx, camera);
+  else ctx.drawImage(terrain, camera.x, camera.y, W, H, 0, 0, W, H);
+}
+
 function draw() {
+  camera.x = Math.round(Math.min(terrain.width - W, Math.max(0, player.role ? player.x - W / 2 : 0)));
+  camera.y = Math.round(Math.min(terrain.height - H, Math.max(0, player.role ? player.y - H / 2 : 0)));
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(terrain, 0, 0);
+  drawArenaGround();
   ctx.save();
   if (shake > 0 && !motionPreference.matches) {
     const sign = Math.floor(shake / 16) % 2 ? 1 : -1;
     ctx.translate(sign * Math.min(3, Math.ceil(shake / 37)), Math.floor(shake / 23) % 2);
-    ctx.drawImage(terrain, 0, 0);
+    drawArenaGround();
   }
-  const actors = player.role ? [player, ...enemies] : [];
+  ctx.translate(-camera.x, -camera.y);
+  const actors = player.role ? [player, ...(onlineBattle?.peers ?? []), ...enemies] : [];
   for (const actor of actors) actor.sequence?.behavior.drawGround(actionWorld, actor, ctx);
   stormPickups.draw(ctx);
   recoveryPickups.draw(ctx);
   attackGrowth.draw(ctx);
+  onlineBattle?.drawPickup();
   drawScene(actors);
+  onlineBattle?.drawLocalMarker();
   for (const actor of actors) actor.sequence?.behavior.drawEffect(actionWorld, actor, ctx);
+  if (onlineBattle) {
+    for (const actor of actors) {
+      if (actor.motion === ACTION.WHIRLWIND) onlineBattle.drawWhirlwind(actor);
+    }
+  }
   for (const shot of projectiles) {
     const x = Math.round(shot.x - shot.dx * 8);
     const y = Math.round(shot.y - shot.dy * 8);
-    fill(ctx, "#ad89ec", x, y, 2, 2);
-    fill(ctx, "#7151ac", x - shot.dx * 5, y - shot.dy * 5, 1, 1);
-    drawEffect(projectileEffect(shot));
+    fill(ctx, shot.volley ? "#acdfff" : "#ad89ec", x, y, 2, 2);
+    fill(ctx, shot.volley ? "#66aaca" : "#7151ac", x - shot.dx * 5, y - shot.dy * 5, 1, 1);
+    if (shot.volley) {
+      ctx.save();
+      ctx.translate(shot.x, shot.y);
+      ctx.rotate(shot.angle);
+      fill(ctx, "#4faecf", -7, -3, 14, 6);
+      fill(ctx, "#bcefff", -4, -1, 9, 2);
+      ctx.restore();
+    } else drawEffect(projectileEffect(shot));
   }
   for (const burst of bursts) {
     ctx.globalAlpha = Math.min(1, burst.remaining / 130);
     drawEffect(burst.effect);
   }
   ctx.globalAlpha = 1;
-  stormPickups.drawStorm(ctx, W, H);
+  if (onlineBattle) onlineBattle.drawStorm();
+  else stormPickups.drawStorm(ctx, W, H);
   for (const actor of actors) drawImpact(actor);
-  drawDamageNumbers();
 
   const compactHealthBars = useCompactHealthBars();
   for (const enemy of enemies) {
     if (!enemy.hp) continue;
     if (compactHealthBars && !enemy.encounter && enemy.hp === enemy.maxHP &&
       (enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 > nearbyHealthBarRadius ** 2) continue;
-    const x = Math.round(enemy.x) - 10;
-    const y = Math.round(enemy.y - enemy.elevation) - 46;
-    fill(ctx, "#2a222d", x, y, 20, 4);
-    fill(ctx, enemy.encounter?.color ?? "#f88b88", x + 1, y + 1, Math.round(18 * enemy.hp / enemy.maxHP), 2);
+    const width = enemy.monster?.boss ? 40 : 20;
+    const x = Math.round(enemy.x) - width / 2;
+    const y = Math.round(enemy.y - enemy.elevation) - (enemy.monster ? enemy.monster.height + 5 : 46);
+    fill(ctx, "#2a222d", x, y, width, 4);
+    fill(ctx, enemy.encounter?.color ?? "#f88b88", x + 1, y + 1, Math.round((width - 2) * enemy.hp / enemy.maxHP), 2);
     if (enemy.recoveryIn > 0) {
-      const progress = Math.ceil(18 * enemy.recoveryIn / combatPacing.encounterRecovery);
-      fill(ctx, "#312c2a", x, y + 5, 20, 3);
+      const progress = Math.ceil((width - 2) * enemy.recoveryIn / combatPacing.encounterRecovery);
+      fill(ctx, "#312c2a", x, y + 5, width, 3);
       fill(ctx, "#ffe49a", x + 1, y + 6, progress, 1);
     }
   }
@@ -833,6 +1031,10 @@ function draw() {
       if (shot.active) outlineAttackEffect(projectileEffect(shot));
     }
   }
+  drawDamageNumbers();
+  onlineBattle?.drawOverhead();
+  drawScenarioGuide(onlineBattle?.scenario, player);
+  onlineBattle?.drawChatBubbles();
   ctx.restore();
   display.drawImage(backBuffer, 0, 0);
 }
@@ -969,7 +1171,7 @@ function renderHP(actor) {
   const { gauge, count } = view;
   if (gauge.max !== actor.maxHP) gauge.max = actor.maxHP;
   gauge.value = actor.hp;
-  count.textContent = actor.hp + " / " + actor.maxHP;
+  count.textContent = onlineMode && actor === player ? actor.hp + "%" : actor.hp + " / " + actor.maxHP;
 }
 
 function heal(actor, amount) {
@@ -994,7 +1196,10 @@ function healWithEffect(actor, amount) {
 function renderHealthPanel() {
   healthPanel.replaceChildren();
   healthViews.clear();
-  const special = enemies.filter(enemy => enemy.hp && enemy.encounter).slice(-2);
+  const boss = enemy => enemy.encounter === ENCOUNTER.BOSS || Boolean(enemy.monster?.boss);
+  const special = enemies.filter(enemy => enemy.hp && (boss(enemy) || enemy.monster?.elite
+    || enemy.encounter === ENCOUNTER.ELITE))
+    .sort((a, b) => Number(boss(a)) - Number(boss(b))).slice(-2).reverse();
   const recent = enemies.filter(enemy => !special.includes(enemy)).slice(-(3 - special.length));
   for (const actor of [player, ...special, ...recent]) {
     const row = document.createElement("section");
@@ -1004,7 +1209,8 @@ function renderHealthPanel() {
     const gauge = document.createElement("progress");
     const name = actor.encounter?.name ?? kit.classes[actor.role].title;
     row.className = actor === player ? "battle-life is-player" : "battle-life";
-    if (actor.encounter) row.classList.add(actor.encounter === ENCOUNTER.BOSS ? "is-boss" : "is-elite");
+    if (boss(actor)) row.classList.add("is-boss");
+    else if (actor.encounter === ENCOUNTER.ELITE || actor.monster?.elite) row.classList.add("is-elite");
     row.dataset.role = actor.role;
     title.textContent = actor === player ? "나 · " + name : name;
     gauge.max = actor.maxHP;
@@ -1035,13 +1241,15 @@ function finishBattle(message) {
 }
 
 function invulnerable(actor) {
+  if (onlineMode) return actor.onlineImmune;
   return actor.sequence?.behavior.invulnerable(actor) ?? false;
 }
 
-function soundImpact(cast) {
+function soundImpact(cast, critical = false) {
   if (!cast || cast.hit) return;
   cast.hit = true;
-  combatAudio.play(COMBAT_SOUND.HIT);
+  playerCombo.confirm(cast);
+  combatAudio.play(critical ? COMBAT_SOUND.CRITICAL : COMBAT_SOUND.HIT);
 }
 
 function soundMiss(cast) {
@@ -1063,10 +1271,10 @@ function isMagic(actor, motion) {
     || (actor.role === "saint" && [ACTION.ULTIMATE, ACTION.SANCTUARY].includes(motion));
 }
 
-function renderMP() {
-  const amount = Math.floor(player.mp + 1e-6);
-  const shown = amount + " / " + player.maxMP;
-  if (mpGauge.max !== player.maxMP) mpGauge.max = player.maxMP;
+function renderMP(mp = player.mp, maxMP = player.maxMP, asPercent = false) {
+  const amount = Math.floor(mp + 1e-6);
+  const shown = asPercent ? amount + "%" : amount + " / " + maxMP;
+  if (mpGauge.max !== maxMP) mpGauge.max = maxMP;
   if (mpGauge.value !== amount) mpGauge.value = amount;
   if (mpCount.textContent !== shown) mpCount.textContent = shown;
 }
@@ -1100,7 +1308,6 @@ function refreshGrowth() {
   player.mp += mpGain;
   renderHP(player);
   renderMP();
-  refreshStats();
 }
 
 function damage(attacker, victim, motion, impact, travel, knockback, cast = attacker.sequence?.cast) {
@@ -1108,56 +1315,70 @@ function damage(attacker, victim, motion, impact, travel, knockback, cast = atta
   if (!victim.hp || (victim.immune > 0 && !sameCombo) || invulnerable(victim)) return;
   const stats = combatStats(attacker);
   const defense = combatStats(victim);
-  if (victim === player && Math.random() < defense.luck / 200) {
+  const rates = practiceSettings.combat;
+  if (victim === player && Math.random() * 100 < Math.min(defense.luck * rates.evasionPerLuck, rates.evasionCap)) {
     damageNumbers.push({ amount: "회피", x: impact.x, y: impact.y - 8, remaining: 460, color: "#9fe8ff" });
     return;
   }
   const baseMotion = characterCombat[attacker.role].action(motion)?.baseMotion ?? motion;
-  const multiplier = (attacker === player ? multipliers.get(attacker.role)?.[baseMotion] : undefined) ?? stats[baseMotion] ?? encounterPower[motion];
+  const damageMotion = baseMotion === ACTION.AIR_ATTACK && !stats[baseMotion] ? ACTION.ATTACK : baseMotion;
+  const multiplier = (attacker === player ? multipliers.get(attacker.role)?.[damageMotion] : undefined)
+    ?? stats[damageMotion] ?? encounterPower[motion];
   const basic = attacker === player && [ACTION.ATTACK, ACTION.DASH_ATTACK, ACTION.AIR_ATTACK].includes(baseMotion);
   const boost = basic ? 1 + (upgrades.basic ?? 0) * .2 : 1;
-  const critical = attacker === player && Math.random() < stats.luck / 100;
+  const critical = attacker === player && Math.random() * 100 < Math.min(stats.luck * rates.criticalPerLuck, rates.criticalCap);
   const magical = isMagic(attacker, motion);
   const power = magical ? (attacker.encounter?.int ?? stats.int) : stats.str;
   const resistance = magical ? (victim.encounter?.ward ?? defense.ward) : (victim.encounter?.armor ?? defense.armor);
-  const amount = Math.max(1, Math.round(power * multiplier * boost * (critical ? 1.5 : 1) - resistance));
+  const enemyBonus = attacker === player ? 0 : 1;
+  const amount = Math.max(1, Math.round(power * multiplier * boost * (critical ? 1.5 : 1) - resistance + enemyBonus));
   const heavy = baseMotion !== ACTION.ATTACK || Boolean(cast?.lift);
-  return applyDamage(attacker, victim, { amount, impact, travel, knockback: knockback ?? (heavy ? 17 : 11), cast, heavy, critical });
+  const step = attacker === player ? comboSteps.get(motion) : undefined;
+  const fast = Boolean(step?.air || step?.next);
+  const shove = knockback ?? (step?.next ? 0 : heavy ? 17 : 11);
+  return applyDamage(attacker, victim, { amount, impact, travel, knockback: shove, cast, heavy, critical, fast });
 }
 
-function applyDamage(attacker, victim, { amount, impact, travel, knockback = 17, cast, heavy, critical, batch = false }) {
-  soundImpact(cast);
+function applyDamage(attacker, victim, { amount, impact, travel, knockback = 17, cast, heavy, critical, batch = false, fast = false }) {
+  soundImpact(cast, critical);
   const previousHP = victim.hp;
   victim.hp = Math.max(0, victim.hp - amount);
   if (victim === player && attackGrowth.onDamage(player, previousHP, growthDropPosition)) renderAttackGrowthStatus();
   victim.flash = 210;
-  victim.impact = impact;
+  victim.impact = critical ? { ...impact, critical } : impact;
   victim.immune = 280;
   victim.lastHitChain = cast?.chain ?? null;
   if (!victim.hp && victim !== player) victim.retire = 1400;
   renderHP(victim);
   const staysAirborne = victim === player && victim.hp > 0 && victim.air;
   const recoil = amount > 1 && !staysAirborne;
+  const pushed = recoil && !victim.knockbackImmune;
   if (recoil || !victim.hp) {
-    const [x, y] = travel ?? [victim.x - attacker.x, victim.y - attacker.y];
-    const distance = Math.hypot(x, y);
-    const [dx, dy] = distance < .5 ? vectors[attacker.direction] : [x / distance, y / distance];
-    victim.air = recoil && victim !== player && cast?.lift ? { ...cast.lift, elapsed: 0 } : null;
+    victim.shove = null;
+    if (pushed) {
+      const [x, y] = travel ?? [victim.x - attacker.x, victim.y - attacker.y];
+      const distance = Math.hypot(x, y);
+      const [dx, dy] = distance < .5 ? vectors[attacker.direction] : [x / distance, y / distance];
+      victim.shove = { dx, dy, remaining: knockback };
+    }
+    victim.air = pushed && victim !== player && cast?.lift ? { ...cast.lift, elapsed: 0 } : null;
     victim.elevation = 0;
-    victim.shove = recoil ? { dx, dy, remaining: knockback } : null;
-    startSequence(victim, victim.hp ? ACTION.KNOCKBACK : ACTION.DOWN, victim.direction);
-    if (recoil) hitStop = Math.max(hitStop, heavy ? 86 : 48);
+    const reaction = pushed ? ACTION.KNOCKBACK : ACTION.HIT;
+    startSequence(victim, victim.hp ? reaction : ACTION.DOWN, victim.direction);
+    if (recoil && !fast) hitStop = Math.max(hitStop, heavy ? 86 : 48);
   }
   if (amount > 1) shake = Math.max(shake, heavy ? 112 : 66);
-  damageNumbers.push({ amount, critical, x: impact.x, y: impact.y - 8, remaining: 510,
-    color: victim === player ? "#ff9c8b" : critical || heavy ? "#ffe18d" : "#fff1dd" });
+  damageNumbers.push({ amount, critical, x: impact.x, y: impact.y - 8,
+    remaining: critical ? criticalNumberLifetime : 510,
+    color: victim === player ? "#ff9c8b" : heavy ? "#ffe18d" : "#fff1dd" });
 
   if (!player.hp) finishBattle("전투 패배");
-  if (!victim.hp && victim !== player) {
+  if (previousHP && !victim.hp && victim !== player) {
     defeats += 1;
     if (victim.encounter === ENCOUNTER.BOSS) bossDefeats += 1;
     if (victim.encounter?.reward) upgradeRewards += 1;
-    if (recoveryPickups.enemyDefeated(victim)) renderRecoveryPickupStatus();
+    recoveryPickups.enemyDefeated(victim, practiceSettings.drops);
+    renderRecoveryPickupStatus();
     if (!batch) {
       refreshGrowth();
       renderEnemyCount();
@@ -1314,7 +1535,7 @@ function showUpgrade() {
       upgradePanel.hidden = true;
       clearInputs();
       refreshControls();
-      refreshStats();
+      refreshMultipliers();
       if (upgradeRewards) showUpgrade();
       else canvas.focus({ preventScroll: true });
     });
@@ -1330,7 +1551,7 @@ function refreshAttackButtons() {
   for (const button of attackButtons) {
     const available = player.role && clipFor(player, button.dataset.action);
     button.hidden = !available;
-    const shown = comboSteps.has(player.motion) || player.motion === ACTION.AIR_ATTACK ? ACTION.ATTACK : player.motion;
+    const shown = comboSteps.has(player.motion) ? ACTION.ATTACK : player.motion;
     button.toggleAttribute("data-active", shown === button.dataset.action);
     button.toggleAttribute("data-queued", pendingAttack?.button === button.dataset.action);
     const wait = cooldowns[button.dataset.action] || 0;
@@ -1362,6 +1583,7 @@ function setPaused(next) {
   if (!player.role || result || !upgradePanel.hidden || paused === next) return;
   paused = next;
   clearInputs();
+  if (pendingAttack?.continuation) resetAttackCombo();
   pendingAttack = undefined;
   attackFeedback.textContent = "";
   refreshControls();
@@ -1381,11 +1603,7 @@ function renderComboFeedback() {
   comboFeedback.hidden = !step;
   if (!step) return;
   let text = (step.index + 1) + "/3 " + step.name;
-  if (pendingAttack?.continuation && !playerCombo.confirmed(pendingAttack.continuation)) {
-    text += " · 적중 대기";
-  } else if (step.next && playerCombo.canContinue(player)) {
-    text += playerCombo.remaining > 0 ? " · A 연계 " + (Math.ceil(playerCombo.remaining / 100) / 10).toFixed(1) + "초" : " · A로 연계";
-  }
+  if (step.next) text += " · 적중 시 자동 연계";
   if (comboFeedback.textContent !== text) comboFeedback.textContent = text;
 }
 
@@ -1397,11 +1615,13 @@ function startSequence(actor, motion, direction, continuation) {
   actor.time = 0;
   actor.pose = 0;
   const behavior = characterCombat[actor.role].action(motion);
+  if (motion === ACTION.AIR_ATTACK && actor.air) actor.air.comboUsed = true;
   if (actor === player && !comboSteps.has(motion)) resetAttackCombo();
+  const air = comboSteps.get(motion)?.air;
   const cast = behavior.attack ? { player: actor === player, hit: false, chain: null,
-    lift: behavior.variant?.lift, spread: actor === player && attackGrowth.active } : null;
+    lift: air ? null : behavior.variant?.lift, spread: !air && actor === player && attackGrowth.active } : null;
   if (actor === player) {
-    const chain = playerCombo.start(motion, continuation, cast);
+    const chain = playerCombo.start(motion, continuation, cast, direction);
     if (cast) cast.chain = chain;
   }
   actor.sequence = { clip, behavior, elapsed: 0, remaining: clip.frames[0].ms,
@@ -1489,6 +1709,7 @@ function advanceSequence(actor, elapsed) {
 
 const navigationStep = 16;
 const navigationNodes = new Map();
+let reinforcementSites;
 
 function obstacleAt(x, y) {
   const body = { x: x - 8, y: y - 5, width: 16, height: 11 };
@@ -1496,14 +1717,17 @@ function obstacleAt(x, y) {
     body.y + body.height > field.bottom || obstacles.some(obstacle => overlaps(body, obstacle));
 }
 
-for (let y = field.top + 8; y <= field.bottom - 8; y += navigationStep) {
-  for (let x = field.left + 8; x <= field.right - 8; x += navigationStep) {
-    if (!obstacleAt(x, y)) navigationNodes.set(x + "," + y, { x, y });
+function rebuildNavigation() {
+  navigationNodes.clear();
+  for (let y = field.top + 8; y <= field.bottom - 8; y += navigationStep) {
+    for (let x = field.left + 8; x <= field.right - 8; x += navigationStep) {
+      if (!obstacleAt(x, y)) navigationNodes.set(x + "," + y, { x, y });
+    }
   }
+  reinforcementSites = [...navigationNodes.values()].filter(point =>
+    !(point.x > 112 && point.x < W - 112 && point.y > 80 && point.y < H - 40));
 }
-
-const reinforcementSites = [...navigationNodes.values()].filter(point =>
-  !(point.x > 112 && point.x < W - 112 && point.y > 80 && point.y < H - 40));
+rebuildNavigation();
 
 class ReinforcementPlanner {
   constructor(origin, enemies) {
@@ -1546,12 +1770,12 @@ class ReinforcementPlanner {
   }
 }
 
-function nearestNode(point) {
+function nearestNode(point, visible = false) {
   let best;
   let distance = Infinity;
   for (const node of navigationNodes.values()) {
     const squared = (node.x - point.x) ** 2 + (node.y - point.y) ** 2;
-    if (squared < distance) {
+    if (squared < distance && (!visible || clearPath(point, node))) {
       best = node;
       distance = squared;
     }
@@ -1575,17 +1799,21 @@ function encountersFor(wave) {
 function addEnemies(initial, planner) {
   const additions = initial ? [] : encountersFor(wave);
   const roles = Object.keys(kit.classes).filter(role => role !== player.role);
-  roles.forEach((role, index) => {
-    const encounter = additions.shift();
+  const count = initial ? enemySpawns.length
+    : combatGrowth.reinforcementCount(wave, additions.includes(ENCOUNTER.BOSS), practiceSettings.waveWeights);
+  for (let index = 0; index < count; index += 1) {
+    const role = roles[index % roles.length];
+    const encounter = additions[index];
     const stats = !initial && !encounter ? combatGrowth.reinforcementStats({ ...profiles[role], hp: maxEnemyHP }, wave) : null;
     const position = initial ? enemySpawns[index] : planner.reserve();
     const enemy = createActor(encounter?.role ?? role, position, encounter?.hp ?? stats?.hp ?? maxEnemyHP);
     enemy.encounter = encounter ?? null;
+    enemy.knockbackImmune = encounter?.knockbackImmune ?? false;
     enemy.stats = stats;
     enemy.palette = spritePalettes.enemy(index, wave, player.palette);
     enemy.readyIn = combatPacing.enemySpawnDelay(index);
     enemies.push(enemy);
-  });
+  }
 }
 
 function advanceReinforcements(elapsed) {
@@ -1596,7 +1824,7 @@ function advanceReinforcements(elapsed) {
     do {
       wave += 1;
       addEnemies(false, planner);
-      untilReinforcement += reinforcementInterval;
+      untilReinforcement += practiceSettings.timings.waveSeconds * 1000;
     } while (untilReinforcement <= 0);
     renderHealthPanel();
     renderEnemyCount();
@@ -1626,19 +1854,20 @@ function growthDropPosition(actor) {
     best = score;
     landing = spot;
   }
-  return landing ?? nearestNode(actor);
+  return landing ?? nearestNode(actor, true) ?? { x: actor.x, y: actor.y };
 }
 
 function waypointFor(enemy) {
-  const start = nearestNode(enemy);
-  const goal = nearestNode(player);
+  const start = nearestNode(enemy, true);
+  const goal = nearestNode(player, true);
+  if (!start || !goal) return null;
   const queue = [start];
   const route = new Map([[start, null]]);
   for (let i = 0; i < queue.length && !route.has(goal); i += 1) {
     const node = queue[i];
     for (const [dx, dy] of Object.values(cardinalVectors)) {
       const next = navigationNodes.get((node.x + dx * navigationStep) + "," + (node.y + dy * navigationStep));
-      if (!next || route.has(next)) continue;
+      if (!next || route.has(next) || !clearPath(node, next)) continue;
       route.set(next, node);
       queue.push(next);
     }
@@ -1689,6 +1918,7 @@ const actionWorld = {
   launchProjectile, move: moveAction, meleeReach, projectileReach,
   frameBox, drawAttackEffect, drawAttackHitbox, insideGround, threatLane, laneArea, advanceCharge,
   directionVector: direction => vectors[direction],
+  attackRangeScale,
   upgradeRank: (actor, name) => actor === player ? (upgrades[name] ?? 0) : 0,
 };
 
@@ -1789,6 +2019,7 @@ function attackDirection(enemy) {
 function updateEnemy(enemy, elapsed, index) {
   if (enemy.recoveryIn > 0) return;
   const encounters = enemy.encounter?.patterns;
+  const directPath = clearPath(enemy, player);
   let motion = ACTION.ATTACK;
   let aim;
   if (encounters) {
@@ -1803,7 +2034,7 @@ function updateEnemy(enemy, elapsed, index) {
         if (enemy.readyIn <= 0) enemy.pattern = (pattern + 1) % encounters.length;
       }
     }
-  } else {
+  } else if (directPath) {
     aim = attackDirection(enemy);
   }
   if (aim) {
@@ -1816,12 +2047,12 @@ function updateEnemy(enemy, elapsed, index) {
     return;
   }
   let goal = player;
-  if (!clearPath(enemy, player)) {
+  if (!directPath) {
     if (enemy.repathIn <= 0 || !enemy.waypoint || Math.hypot(enemy.x - enemy.waypoint.x, enemy.y - enemy.waypoint.y) < 4) {
       enemy.waypoint = waypointFor(enemy);
       enemy.repathIn = 220;
     }
-    goal = enemy.waypoint;
+    goal = enemy.waypoint ?? enemy;
   }
   walk(enemy, pointToward(enemy, goal), elapsed, combatPacing.enemyMoveSpeed(enemy));
 }
@@ -1889,10 +2120,43 @@ function renderStormPickupStatus() {
   }
 }
 
-function renderRecoveryPickupStatus() {
-  const count = recoveryPickups.items.length;
+function renderRecoveryPickupStatus(count = recoveryPickups.items.length) {
   recoveryPickupStatus.hidden = count === 0;
-  recoveryPickupStatus.textContent = "회복약 " + count + "개";
+  const text = "바닥의 물약 " + count + "개";
+  if (recoveryPickupStatus.textContent !== text) recoveryPickupStatus.textContent = text;
+}
+
+function renderPotionBar(inventory, enabled) {
+  for (const button of potionButtons) {
+    const kind = potionSlotKinds[Number(button.dataset.potionSlot) - 1];
+    const count = inventory?.[kind] ?? 0;
+    button.disabled = !enabled || count === 0;
+    const output = button.querySelector("output");
+    if (output && output.textContent !== String(count)) output.textContent = count;
+  }
+}
+
+function showPotionFeedback(message) {
+  potionFeedback.hidden = !message;
+  if (potionFeedback.textContent !== message) potionFeedback.textContent = message;
+}
+
+function localPotionMessage(message) {
+  localPotionFeedbackTime = 2000;
+  showPotionFeedback(message);
+}
+
+function applyPracticePotion(kind) {
+  const potion = potionKinds[kind];
+  if (kind === "health") {
+    if (!healWithEffect(player, potion.amount)) return false;
+  } else {
+    if (player.mp >= player.maxMP) return false;
+    player.mp = Math.min(player.maxMP, player.mp + potion.amount);
+    renderMP();
+  }
+  localPotionMessage(potion.name + " 자동 사용");
+  return true;
 }
 
 function renderAttackGrowthStatus() {
@@ -1906,7 +2170,11 @@ function renderAttackGrowthStatus() {
 }
 
 function advanceBattle(elapsed) {
-  playerCombo.advance(elapsed, Boolean(pendingAttack?.continuation));
+  const follow = playerCombo.advance(elapsed);
+  if (follow && !result) {
+    if (player.sequence) endSequence(player);
+    queuePlayerAction(follow.action, ACTION.ATTACK, follow.direction, follow.continuation);
+  }
   const animationTime = combatPacing.animationTime(elapsed);
   for (const number of damageNumbers) number.remaining -= animationTime;
   damageNumbers = damageNumbers.filter(number => number.remaining > 0);
@@ -1936,7 +2204,8 @@ function advanceBattle(elapsed) {
   advanceProjectiles(animationTime);
   stormPickups.advanceEffect(animationTime);
   if (!result && stormPickups.collect(player, strikeWithStorm)) renderStormPickupStatus();
-  if (!result && recoveryPickups.update(animationTime, player, healWithEffect)) renderRecoveryPickupStatus();
+  if (!result && recoveryPickups.update(elapsed, player, applyPracticePotion)) renderRecoveryPickupStatus();
+  if (localPotionFeedbackTime > 0 && (localPotionFeedbackTime -= elapsed) <= 0) showPotionFeedback("");
   advanceRecovery(elapsed);
   if (!result && player.mp < player.maxMP) {
     player.mp = Math.min(player.maxMP, player.mp + mpRecoveryPerSecond * elapsed / 1000);
@@ -1950,14 +2219,19 @@ function tick(time) {
   if (suspended()) return;
   const elapsed = previousTime === undefined ? 0 : time - previousTime;
   previousTime = time;
+  if (result) {
+    const step = Math.min(50, elapsed);
+    shake = Math.max(0, shake - step);
+    if (player.motion === ACTION.DOWN && player.sequence) advanceSequence(player, step);
+    draw();
+    return;
+  }
   if (!document.hidden) {
     advanceReinforcements(elapsed);
-    if (!result) {
-      stormPickups.advance(elapsed, player, navigationNodes.values());
-      renderStormPickupStatus();
-      attackGrowth.advance(elapsed, player);
-      renderAttackGrowthStatus();
-    }
+    stormPickups.advance(elapsed, player, navigationNodes.values());
+    renderStormPickupStatus();
+    attackGrowth.advance(elapsed, player);
+    renderAttackGrowthStatus();
     if (Object.values(cooldowns).some(Boolean)) {
       for (const action of Object.keys(cooldowns)) cooldowns[action] = Math.max(0, cooldowns[action] - elapsed);
       refreshAttackButtons();
@@ -1983,6 +2257,7 @@ function clearInputs() {
   lastTap = undefined;
   previousTime = undefined;
   updateButtons();
+  onlineBattle?.releaseInputs();
 }
 
 function pressDirection(source, key, direction) {
@@ -1990,6 +2265,10 @@ function pressDirection(source, key, direction) {
   const held = [...keys.values(), ...touches.values()].some(input => input.direction === direction);
   source.set(key, { direction, order: ++order });
   updateButtons();
+  if (onlineBattle) {
+    onlineBattle.pressDirection(held);
+    return;
+  }
   if (held || player.sequence) return;
   const now = performance.now();
   const heading = getInput().direction;
@@ -2002,6 +2281,11 @@ function pressDirection(source, key, direction) {
 
 function runPendingAttack() {
   if (!pendingAttack?.ready || suspended() || result || hitStop > 0) return false;
+  if (pendingAttack.action === ACTION.AIR_ATTACK && !player.air) {
+    pendingAttack = undefined;
+    attackFeedback.textContent = "";
+    return false;
+  }
   if (pendingAttack.continuation && !playerCombo.confirmed(pendingAttack.continuation)) return false;
   const behavior = characterCombat[player.role].action(pendingAttack.action);
   if (!behavior.permits(player)) return false;
@@ -2017,16 +2301,16 @@ function runPendingAttack() {
 }
 
 function playerAttack(button) {
+  if (onlineBattle) return onlineBattle.attack(button);
   if (!player.role || !player.hp || suspended() || result) return;
   const desired = characterCombat[player.role].input(button, player);
   if (!desired) {
     attackFeedback.textContent = "이 직업의 초필살기는 준비 중입니다.";
     return;
   }
-  if (button === ACTION.ATTACK && pendingAttack?.continuation) return;
-  const input = button === ACTION.ATTACK ? playerCombo.input(player, desired) : { action: desired };
-  if (!input) return;
-  const action = clipFor(player, input.action) ? input.action : button;
+  if (button === ACTION.ATTACK && playerCombo.action) return;
+  if (desired === ACTION.AIR_ATTACK && player.air?.comboUsed) return;
+  const action = clipFor(player, desired) ? desired : button;
   if (!clipFor(player, action)) return;
   if (button === ACTION.SUPER) button = action;
   const wait = cooldowns[button] || 0;
@@ -2036,7 +2320,7 @@ function playerAttack(button) {
   }
   if (!canPay(action)) return;
   const direction = comboSteps.get(action)?.dash ? player.direction : getInput().direction;
-  queuePlayerAction(action, button, direction, input.continuation);
+  queuePlayerAction(action, button, direction);
 }
 
 function queuePlayerAction(action, button, direction, continuation) {
@@ -2062,6 +2346,7 @@ function queuePlayerAction(action, button, direction, continuation) {
 }
 
 function playerJump() {
+  if (onlineBattle) return onlineBattle.input("jump");
   if (!player.role || !player.hp || suspended() || result || player.air) return;
   const direction = getInput().direction;
   if (clipFor(player, ACTION.JUMP, direction)) queuePlayerAction(ACTION.JUMP, ACTION.JUMP, direction);
@@ -2069,29 +2354,40 @@ function playerJump() {
 
 window.addEventListener("keydown", event => {
   combatAudio.unlock();
+  if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("#play-key-settings"))) return;
   if (!upgradePanel.hidden && /^[1-3]$/.test(event.key) && !event.repeat) {
     event.preventDefault();
     upgradeOptions.children[Number(event.key) - 1]?.click();
     return;
   }
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  if (key === "Escape" && player.role && !result && !event.altKey && !event.metaKey && !event.ctrlKey) {
+  const code = playKeyCode(event);
+  const binding = playKeyboard.action(code);
+  if (onlineBattle?.handleKey(event, binding)) return;
+  const potionSlot = potionKeyActions.indexOf(binding) + 1;
+  if (potionSlot && !potionBar.hidden && !event.altKey && !event.metaKey && !event.ctrlKey && !event.isComposing
+    && !(event.target instanceof Element && event.target.closest("input, select, textarea, [contenteditable]"))
+    && !(["Enter", "Space"].includes(code) && event.target instanceof Element && event.target.closest("button, a, summary"))) {
+    event.preventDefault();
+    if (!event.repeat) onlineBattle?.useItem(potionSlot);
+    return;
+  }
+  if (!onlineMode && binding === "pause" && player.role && !result && !event.altKey && !event.metaKey && !event.ctrlKey
+    && !(event.target instanceof Element && event.target.closest("input, select, textarea, [contenteditable]"))) {
     event.preventDefault();
     if (!event.repeat) setPaused(!paused);
     return;
   }
-  const physical = /^Key[A-Z]$/.test(event.code) ? event.code[3].toLowerCase() : imeKeys[key] ?? key;
-  const direction = keyDirections[physical];
-  const action = keyActions[physical];
-  const jumps = event.code === "Space" || key === " ";
+  const direction = Object.hasOwn(cardinalVectors, binding) ? binding : null;
+  const action = [ACTION.ATTACK, ACTION.LAUNCH, ACTION.ULTIMATE, ACTION.SUPER].includes(binding) ? binding : null;
+  const jumps = binding === ACTION.JUMP;
   if (!player.role || (!direction && !action && !jumps) || event.altKey || event.metaKey || event.ctrlKey) return;
   if (event.target instanceof Element && event.target.closest("input:not([type='checkbox']), select, textarea, [contenteditable]")) return;
-  if (jumps && event.target instanceof Element && event.target.closest("button, a, summary, input")) return;
+  if (["Enter", "Space"].includes(code) && event.target instanceof Element && event.target.closest("button, a, summary, input")) return;
   event.preventDefault();
   if (event.repeat) return;
   if (jumps) playerJump();
   else if (action) playerAttack(action);
-  else pressDirection(keys, event.code || event.key, direction);
+  else pressDirection(keys, code, direction);
 });
 window.addEventListener("pointerdown", () => combatAudio.unlock(), { passive: true });
 audioButton.addEventListener("click", () => {
@@ -2100,13 +2396,20 @@ audioButton.addEventListener("click", () => {
   audioButton.setAttribute("aria-pressed", String(combatAudio.enabled));
 });
 pauseButton.addEventListener("click", () => setPaused(!paused));
+for (const button of potionButtons) button.addEventListener("click", () => {
+  onlineBattle?.useItem(Number(button.dataset.potionSlot));
+  canvas.focus({ preventScroll: true });
+});
 resumeButton.addEventListener("click", () => setPaused(false));
 jumpButton.addEventListener("click", () => {
   playerJump();
   canvas.focus({ preventScroll: true });
 });
 window.addEventListener("keyup", event => {
-  if (keys.delete(event.code || event.key)) updateButtons();
+  if (keys.delete(playKeyCode(event))) {
+    updateButtons();
+    onlineBattle?.input();
+  }
 });
 for (const button of directionButtons) {
   button.addEventListener("pointerdown", event => {
@@ -2117,7 +2420,10 @@ for (const button of directionButtons) {
   });
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
     button.addEventListener(name, event => {
-      if (touches.delete(event.pointerId)) updateButtons();
+      if (touches.delete(event.pointerId)) {
+        updateButtons();
+        onlineBattle?.input();
+      }
     });
   }
 }
@@ -2154,14 +2460,9 @@ const appearance = palettePicker(document.querySelector("#play-palette"), palett
   applyPlayerPalette(palette);
 });
 
-function refreshStats() {
-  const stats = combatStats(player);
-  const show = value => Number(value.toFixed(2));
+function refreshMultipliers() {
   const configured = multipliers.get(player.role);
-  statsPanel.textContent = "힘 " + show(stats.str) + " · 지능 " + show(stats.int) + " · 행운 " + show(stats.luck)
-    + " · 속도 " + show(stats.speed) + " · 방어력 " + show(stats.armor) + " · 항마력 " + show(stats.ward)
-    + " · 치명타 " + show(stats.luck) + "% · 회피 " + show(stats.luck / 2) + "%";
-  for (const [motion, input] of Object.entries(multiplierInputs)) input.value = configured?.[motion] ?? stats[motion];
+  for (const [motion, input] of Object.entries(multiplierInputs)) input.value = configured?.[motion] ?? profiles[player.role][motion];
 }
 
 for (const [motion, input] of Object.entries(multiplierInputs)) {
@@ -2169,7 +2470,7 @@ for (const [motion, input] of Object.entries(multiplierInputs)) {
     if (!player.role) return;
     const value = input.valueAsNumber;
     if (!Number.isFinite(value) || value < .1) {
-      refreshStats();
+      refreshMultipliers();
       return;
     }
     multipliers.set(player.role, { ...multipliers.get(player.role), [motion]: value });
@@ -2198,7 +2499,7 @@ function startBattle(role, position) {
   attackFeedback.textContent = "";
   battleEnd.hidden = true;
   clearInputs();
-  Object.assign(player, createActor(role, position, maxPlayerHP));
+  Object.assign(player, createActor(role, position, maxPlayerHP), { name: activeCharacter.name });
   player.palette = spritePalettes.player(role);
   appearance.select(player.palette);
   renderMP();
@@ -2208,21 +2509,24 @@ function startBattle(role, position) {
   renderStormPickupStatus();
   recoveryPickups.reset();
   renderRecoveryPickupStatus();
+  localPotionFeedbackTime = 0;
+  showPotionFeedback("");
   attackGrowth.reset();
   renderAttackGrowthStatus();
-  untilReinforcement = reinforcementInterval;
+  untilReinforcement = practiceSettings.timings.waveSeconds * 1000;
   for (const target of targets) target.flash = 0;
   addEnemies(true);
   renderHealthPanel();
   renderEnemyCount();
   advanceReinforcements(0);
   refreshControls();
-  refreshStats();
+  refreshMultipliers();
 }
 
 function pickRole() {
   const requested = window.location.hash.slice(1);
-  const role = Object.hasOwn(kit.classes, requested) ? requested : Object.keys(kit.classes)[0];
+  const role = Object.hasOwn(kit.classes, requested) ? requested : activeCharacter.role;
+  if (onlineBattle) return onlineBattle.pickRole(role);
   if (role !== player.role) {
     const position = player.role && !result ? { x: player.x, y: player.y } : spawn;
     startBattle(role, position);
@@ -2235,12 +2539,49 @@ function pickRole() {
   }
 }
 
-document.querySelector("#battle-restart").addEventListener("click", () => {
-  startBattle(player.role, spawn);
+async function loadPracticeArena() {
+  const response = await spriteAccount.fetchWithSession("/api/arena", { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load the practice map");
+  const { settings, ...layout } = await response.json();
+  if (settings) practiceSettings = settings;
+  const timings = practiceSettings.timings;
+  stormPickups.interval = timings.stormSeconds * 1000;
+  attackGrowth.duration = timings.growthDurationSeconds * 1000;
+  attackGrowth.dropCooldown = timings.growthCooldownSeconds * 1000;
+  return layout;
+}
+
+const restartButton = document.querySelector("#battle-restart");
+restartButton.addEventListener("click", async () => {
+  if (onlineBattle) {
+    onlineBattle.send({ type: "respawn" });
+  } else {
+    restartButton.disabled = true;
+    try {
+      const layout = await loadPracticeArena();
+      if (layout) installArena(layout);
+      startBattle(player.role, spawn);
+    } catch {
+      attackFeedback.textContent = "새 맵을 불러오지 못했습니다. 다시 시도해 주세요.";
+    } finally {
+      restartButton.disabled = false;
+    }
+  }
   canvas.focus({ preventScroll: true });
 });
 
 async function load() {
+  const account = await spriteAccount.requireSession();
+  if (!account) return;
+  spriteAccount.showGameAccount(account);
+  const profile = await spriteAccount.fetchWithSession("/api/character", { cache: "no-store" });
+  if (profile.status === 401) return;
+  if (!profile.ok) throw new Error("Could not load the character");
+  activeCharacter = await profile.json();
+  if (!activeCharacter) {
+    location.replace("/character");
+    return;
+  }
   if (!ctx || !display) throw new Error("Canvas unavailable");
   display.imageSmoothingEnabled = false;
   draw();
@@ -2274,7 +2615,13 @@ async function load() {
       }
     }
   }
-  if (!(await Promise.all(Array.from(initial, loadSheet))).every(Boolean)) throw new Error("Could not load the initial sprites");
+  const [loaded, layout] = await Promise.all([
+    Promise.all(Array.from(initial, loadSheet)), onlineMode ? null : loadPracticeArena(),
+    onlineMode && new URLSearchParams(location.search).get("mode") === "scenario"
+      ? Promise.all([loadScenarioMonsters(), loadScenarioScenery()]) : null,
+  ]);
+  if (!loaded.every(Boolean)) throw new Error("Could not load the initial sprites");
+  if (layout) installArena(layout);
 
   for (const [id, char] of Object.entries(kit.classes)) {
     const button = document.createElement("button");
@@ -2290,19 +2637,36 @@ async function load() {
     });
     roleList.append(button);
   }
-  pickRole();
+  if (onlineMode) onlineBattle = new OnlineBattle(activeCharacter);
+  else pickRole();
   window.addEventListener("hashchange", pickRole);
   document.querySelector("#battle-hud").hidden = false;
   notice.hidden = true;
   draw();
-  requestAnimationFrame(tick);
+  if (onlineBattle) onlineBattle.start();
+  else requestAnimationFrame(tick);
   const pending = Array.from(needed).filter(path => !initial.has(path));
+  if (onlineMode) {
+    const supers = new Set();
+    for (const [role, character] of Object.entries(kit.classes)) {
+      for (const { actions } of Object.values(character.directions)) {
+        const motion = characterCombat[role].superMove;
+        const clip = actions[motion] ?? actions[ACTION.ULTIMATE];
+        supers.add(clip.sheet);
+        if (clip.fxSheet) supers.add(clip.fxSheet);
+      }
+    }
+    const priority = pending.filter(path => supers.has(path));
+    pending.splice(0, pending.length, ...priority, ...pending.filter(path => !supers.has(path)));
+  }
   let cursor = 0;
   async function warmUp() {
     while (cursor < pending.length) await loadSheet(pending[cursor++]);
   }
   for (let worker = 0; worker < 3; worker += 1) warmUp();
 }
+
+const playKeyboard = new PlayKeyBindings(onlineMode, clearInputs);
 
 load().catch(error => {
   notice.textContent = "플레이 화면을 불러오지 못했습니다. 새로고침해 주세요.";

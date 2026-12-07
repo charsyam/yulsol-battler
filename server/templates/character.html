@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>YulSol Battler · 캐릭터 생성</title>
+  <link rel="stylesheet" href="/gallery.css?v=5">
+  <link rel="stylesheet" href="/account.css?v=3">
+  <link rel="stylesheet" href="/character.css?v=2">
+  <script src="/account.js?v=6" defer></script>
+  <script src="/character.js?v=2" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span class="wordmark"><i aria-hidden="true"></i> YulSol Battler</span>
+      <div class="game-account" id="game-account" hidden><output></output><button type="button">로그아웃</button></div>
+    </div>
+  </header>
+  <main class="wrap character-page">
+    <section class="character-panel" aria-labelledby="character-heading">
+      <h1 id="character-heading" tabindex="-1">캐릭터 만들기</h1>
+      <form id="character-form">
+        <label for="character-name">캐릭터 이름</label>
+        <input id="character-name" name="name" maxlength="32" autocomplete="off" required>
+        <fieldset>
+          <legend>시작 직업</legend>
+          <div class="character-roles">
+            <label><input type="radio" name="role" value="swordsman" checked><img src="/assets/refined/swordsman/south/master.png" alt=""><span>검사</span></label>
+            <label><input type="radio" name="role" value="mage"><img src="/assets/refined/mage/south/master.png" alt=""><span>마법사</span></label>
+            <label><input type="radio" name="role" value="monk"><img src="/assets/refined/monk/south/master.png" alt=""><span>몽크</span></label>
+            <label><input type="radio" name="role" value="saint"><img src="/assets/refined/saint/south/master.png" alt=""><span>성자</span></label>
+          </div>
+        </fieldset>
+        <button class="character-action" type="submit" disabled>캐릭터 생성</button>
+      </form>
+      <section id="character-result" hidden>
+        <p id="character-identity"></p>
+        <a class="character-action" href="/lobby">방 목록으로</a>
+      </section>
+      <p id="character-status" class="account-status" role="status" hidden></p>
+      <p id="game-account-status" class="game-account-status" role="status" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

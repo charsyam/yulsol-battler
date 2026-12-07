@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>YulSol Battler · 유저 목록</title>
+  <link rel="stylesheet" href="/gallery.css?v=5">
+  <link rel="stylesheet" href="/account.css?v=3">
+  <link rel="stylesheet" href="/admin.css?v=3">
+  <script src="/account.js?v=8" defer></script>
+  <script src="/admin-accounts.js?v=1" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="wordmark admin-home" href="/lobby"><i aria-hidden="true"></i> YulSol Battler</a>
+      <div class="game-account" id="game-account" hidden><output></output><button type="button">로그아웃</button></div>
+    </div>
+  </header>
+  <main class="wrap admin-page">
+    <div class="admin-page-heading">
+      <h1>유저 목록</h1>
+      <a class="admin-button admin-nav" href="/admin">게임 관리</a>
+    </div>
+    <p id="game-account-status" class="game-account-status" role="status" hidden></p>
+    <section class="admin-panel" aria-label="가입 계정">
+      <form id="account-search" class="admin-search" role="search">
+        <label for="account-query">아이디, 표시 이름 또는 캐릭터 이름</label>
+        <input id="account-query" name="q" type="search" maxlength="32" placeholder="아이디, 표시 이름 또는 캐릭터 이름">
+        <button class="admin-button" type="submit" disabled>검색</button>
+      </form>
+      <p id="account-list-status" class="admin-muted" role="status">계정을 불러오는 중…</p>
+      <div class="admin-table-scroll" hidden>
+        <table class="admin-account-table">
+          <thead>
+            <tr>
+              <th scope="col">아이디</th>
+              <th scope="col">표시 이름</th>
+              <th scope="col">캐릭터</th>
+              <th scope="col">이메일 인증</th>
+              <th scope="col">가입일 (한국시간)</th>
+            </tr>
+          </thead>
+          <tbody id="account-rows"></tbody>
+        </table>
+      </div>
+      <nav class="admin-pages" id="account-pages" aria-label="유저 목록 페이지" hidden>
+        <button class="admin-button" id="account-previous" type="button">이전</button>
+        <button class="admin-button" id="account-next" type="button">다음</button>
+      </nav>
+    </section>
+  </main>
+</body>
+</html>

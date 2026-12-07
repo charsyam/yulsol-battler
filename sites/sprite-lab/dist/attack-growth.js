@@ -37,9 +37,9 @@ class AttackGrowthPickup {
     this.remaining = this.duration;
   }
 
-  draw(surface) {
-    if (!this.item) return;
-    const { x, y, age } = this.item;
+  draw(surface, item = this.item) {
+    if (!item) return;
+    const { x, y, age } = item;
     const drop = 1 - Math.min(1, age / this.landingTime);
     const top = Math.round(y - 10 - 22 * drop ** 2 - 2 * Math.sin(age / 180));
     surface.save();

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YulSol Battler · 계정</title>
+  <link rel="stylesheet" href="/gallery.css?v=5">
+  <link rel="stylesheet" href="/account.css?v=4">
+  <script src="/account.js?v=10" defer></script>
+</head>
+<body class="account-page">
+  <main class="account-card">
+    <h1 class="wordmark"><i aria-hidden="true"></i> YulSol Battler</h1>
+    <div class="account-modes" role="group" aria-label="계정 작업">
+      <button type="button" data-account-mode="login" aria-pressed="true" disabled>로그인</button>
+      <button type="button" data-account-mode="register" aria-pressed="false" disabled>회원가입</button>
+    </div>
+    <form id="account-form" method="post" action="/api/auth/login">
+      <label for="account-username">아이디</label>
+      <input id="account-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="24" pattern="[A-Za-z0-9_\-]{3,24}" aria-describedby="account-username-rule">
+      <small id="account-username-rule">영문, 숫자, 밑줄, 하이픈 3~24자</small>
+      <div class="account-registration-fields" id="account-registration-fields" hidden>
+        <label for="account-display-name">게임에 표시할 이름</label>
+        <input id="account-display-name" name="displayName" maxlength="32" aria-describedby="account-name-rule" disabled>
+        <small id="account-name-rule">한글을 포함해 1~16자</small>
+        <label for="account-email">이메일</label>
+        <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="account-email-purpose" disabled>
+        <small id="account-email-purpose">로그인할 때 인증 번호를 받을 주소입니다.</small>
+      </div>
+      <label for="account-password">비밀번호</label>
+      <input id="account-password" type="password" name="password" autocomplete="current-password" required minlength="8" maxlength="256" aria-describedby="account-password-rule">
+      <small id="account-password-rule">8~128자</small>
+      <button type="submit" class="account-submit" disabled>로그인</button>
+    </form>
+    <section id="account-verification" hidden aria-labelledby="account-verification-title">
+      <h2 id="account-verification-title">이메일 인증</h2>
+      <p id="account-verification-info"></p>
+      <form id="account-verify-form" method="post" action="/api/auth/verify-email">
+        <label for="account-enroll-email" hidden>이메일</label>
+        <input id="account-enroll-email" name="email" type="email" autocomplete="email" maxlength="254" required disabled hidden>
+        <label for="account-email-code">6자리 인증 번호</label>
+        <input id="account-email-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button type="submit" class="account-submit">인증하고 로그인</button>
+      </form>
+      <button type="button" class="account-back">처음부터 다시 시도</button>
+    </section>
+    <p class="account-status" id="account-status" role="status" hidden></p>
+    <noscript><p>로그인하려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+  </main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>YulSol Battler · 온라인 방</title>
+  <link rel="stylesheet" href="/gallery.css?v=5">
+  <link rel="stylesheet" href="/account.css?v=3">
+  <link rel="stylesheet" href="/lobby.css?v=5">
+  <script src="/account.js?v=6" defer></script>
+  <script src="/lobby.js?v=5" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="wordmark lobby-home" href="/lobby"><i aria-hidden="true"></i> YulSol Battler</a>
+      <a class="lobby-practice" href="/play.html">혼자 연습</a>
+      <div class="game-account" id="game-account" hidden><output></output><button type="button">로그아웃</button></div>
+    </div>
+  </header>
+  <main class="wrap lobby-main">
+    <h1>온라인 방</h1>
+    <p id="game-account-status" class="game-account-status" role="status" hidden></p>
+    <section class="lobby-panel lobby-record" aria-labelledby="lobby-record-heading">
+      <h2 id="lobby-record-heading">내 온라인 최고 기록</h2>
+      <dl>
+        <div><dt>최고 점수</dt><dd><span id="lobby-best-score">{{best_score}}</span>점</dd></div>
+        <div><dt>최고 연쇄</dt><dd><span id="lobby-best-chain">{{longest_chain}}</span>마리</dd></div>
+      </dl>
+    </section>
+    <div class="lobby-grid">
+      <div class="lobby-side">
+        <section class="lobby-panel lobby-scenario" aria-labelledby="scenario-heading">
+          <h2 id="scenario-heading">시나리오</h2>
+          <label for="scenario-select" class="visually-hidden">원정 선택</label>
+          <select id="scenario-select" aria-describedby="scenario-description" disabled>
+            <option value="ruins">잠든 유적</option>
+            <option value="marsh">안개의 수렁</option>
+            <option value="glacier">서리의 성채</option>
+          </select>
+          <p id="scenario-description" class="lobby-muted">일곱 구역을 돌파해 유적 수호자를 쓰러뜨리세요.</p>
+          <button class="lobby-action" type="button" id="start-scenario" disabled>시나리오 시작</button>
+        </section>
+        <section class="lobby-panel" aria-labelledby="recent-room-heading">
+          <h2 id="recent-room-heading">최근에 플레이한 방</h2>
+          <div id="recent-room"><p class="lobby-muted">불러오는 중…</p></div>
+        </section>
+        <section class="lobby-panel" aria-labelledby="create-room-heading">
+          <h2 id="create-room-heading">새 방 만들기</h2>
+          <form id="create-room-form">
+            <label for="room-mode">방 종류</label>
+            <select id="room-mode" name="mode">
+              <option value="survival">생존전</option>
+              <option value="pvp">PvP · 플레이어 대전</option>
+            </select>
+            <label for="room-title">방 이름</label>
+            <input id="room-title" name="title" maxlength="48" required>
+            <button class="lobby-action" type="submit" disabled>만들고 입장</button>
+          </form>
+        </section>
+      </div>
+      <section class="lobby-panel" aria-labelledby="open-rooms-heading">
+        <div class="lobby-heading">
+          <h2 id="open-rooms-heading">열린 방 <span id="room-count" class="lobby-muted"></span></h2>
+          <button class="lobby-action" type="button" id="reload-rooms" disabled>새로고침</button>
+        </div>
+        <p class="lobby-muted" id="room-list-status" role="status" hidden></p>
+        <ul class="lobby-rooms" id="lobby-rooms"></ul>
+      </section>
+    </div>
+    <p class="lobby-feedback" id="lobby-feedback" role="status" hidden></p>
+  </main>
+</body>
+</html>

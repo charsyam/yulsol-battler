@@ -1,0 +1,7 @@
+CREATE TABLE characters (
+    account_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    name VARCHAR(16) CHARACTER SET utf8mb4 NOT NULL,
+    role TINYINT UNSIGNED NOT NULL CHECK (role < 4),
+    allocation BINARY(8) NOT NULL,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);

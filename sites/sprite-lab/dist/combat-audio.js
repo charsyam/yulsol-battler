@@ -1,4 +1,4 @@
-const COMBAT_SOUND = Object.freeze({ HIT: "hit", MISS: "miss", SKILL: "skill", WARNING: "warning" });
+const COMBAT_SOUND = Object.freeze({ HIT: "hit", CRITICAL: "critical", MISS: "miss", SKILL: "skill", WARNING: "warning" });
 
 class CombatAudio {
   enabled = true;
@@ -67,6 +67,11 @@ class CombatAudio {
       case COMBAT_SOUND.HIT:
         this.tone(time, .115, 138, 51, .28, "triangle");
         this.air(time, .083, 1500, .25);
+        break;
+      case COMBAT_SOUND.CRITICAL:
+        this.tone(time, .12, 174, 57, .27, "triangle");
+        this.tone(time, .16, 790, 510, .13, "triangle");
+        this.air(time, .09, 2200, .23);
         break;
       case COMBAT_SOUND.MISS:
         this.air(time, .12, 1600, .16);

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>YulSol Battler · 게임 관리</title>
+  <link rel="stylesheet" href="/gallery.css?v=5">
+  <link rel="stylesheet" href="/account.css?v=3">
+  <link rel="stylesheet" href="/admin.css?v=3">
+  <script src="/account.js?v=7" defer></script>
+  <script src="/admin.js?v=4" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="wordmark admin-home" href="/lobby"><i aria-hidden="true"></i> YulSol Battler</a>
+      <div class="game-account" id="game-account" hidden><output></output><button type="button">로그아웃</button></div>
+    </div>
+  </header>
+  <main class="wrap admin-page">
+    <div class="admin-page-heading">
+      <h1>게임 관리</h1>
+      <a class="admin-button admin-nav" href="/admin/accounts">유저 목록</a>
+    </div>
+    <p id="game-account-status" class="game-account-status" role="status" hidden></p>
+    <div class="admin-grid">
+      <section class="admin-panel" aria-labelledby="admin-list-heading">
+        <h2 id="admin-list-heading">캐릭터 목록</h2>
+        <form id="admin-search" class="admin-search" role="search">
+          <label class="visually-hidden" for="admin-query">아이디 또는 캐릭터 이름</label>
+          <input id="admin-query" name="q" type="search" maxlength="32" placeholder="아이디 또는 캐릭터 이름">
+          <button class="admin-button" type="submit">검색</button>
+        </form>
+        <p id="admin-list-status" class="admin-muted" role="status"></p>
+        <ul id="admin-characters" class="admin-characters"></ul>
+        <div id="admin-pages" class="admin-pages" hidden>
+          <button class="admin-button" id="admin-previous" type="button">이전</button>
+          <button class="admin-button" id="admin-next" type="button">다음</button>
+        </div>
+      </section>
+      <section class="admin-panel" aria-labelledby="admin-detail-heading">
+        <h2 id="admin-detail-heading">능력치</h2>
+        <p id="admin-detail-status" class="admin-muted" role="status">캐릭터를 선택하세요.</p>
+        <form id="admin-stats" hidden>
+          <p id="admin-identity" class="admin-muted"></p>
+          <p class="admin-note">입력한 수치가 다음 온라인 방 입장부터 적용됩니다. 값을 비우면 최초 배분값을 사용합니다.</p>
+          <table class="admin-stats-table">
+            <thead><tr><th scope="col">능력치</th><th scope="col">최초</th><th scope="col">저장값</th><th scope="col">보정값</th></tr></thead>
+            <tbody id="admin-stat-rows"></tbody>
+          </table>
+          <div class="admin-actions">
+            <button class="admin-button" type="button" id="admin-clear">보정값 비우기</button>
+            <button class="admin-button admin-primary" type="submit">변경 저장</button>
+          </div>
+        </form>
+        <p id="admin-feedback" role="status" hidden></p>
+        <button class="admin-button" id="admin-load-again" type="button" hidden>저장값 다시 불러오기</button>
+      </section>
+    </div>
+    <section class="admin-panel admin-game-settings" aria-labelledby="admin-settings-heading">
+      <div class="admin-settings-heading">
+        <h2 id="admin-settings-heading">전투 확률과 타이머</h2>
+        <button class="admin-button" type="button" id="admin-settings-reload">설정 다시 불러오기</button>
+      </div>
+      <p class="admin-note">저장하면 온라인 방에 적용됩니다. 연습 모드는 시작하거나 새 맵을 열 때 설정을 불러옵니다.</p>
+      <form id="admin-game-settings" hidden>
+        <fieldset>
+          <legend>전투 확률</legend>
+          <div class="admin-setting-fields" data-settings-group="combat"></div>
+        </fieldset>
+        <fieldset>
+          <legend>물약 드롭</legend>
+          <div class="admin-setting-fields" data-settings-group="drops"></div>
+        </fieldset>
+        <fieldset>
+          <legend>증원 수 가중치</legend>
+          <p class="admin-note">시간이 지나 열리는 인원 수끼리 가중치를 비교합니다. 높을수록 자주 뽑히며 보스는 총 10명 한도 안에서 추가됩니다.</p>
+          <div class="admin-setting-fields" data-settings-group="waveWeights"></div>
+        </fieldset>
+        <fieldset>
+          <legend>부활과 전장 타이머</legend>
+          <div class="admin-setting-fields" data-settings-group="timings"></div>
+        </fieldset>
+        <div class="admin-actions">
+          <button class="admin-button admin-primary" type="submit">전투 설정 저장</button>
+        </div>
+      </form>
+      <p id="admin-settings-feedback" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

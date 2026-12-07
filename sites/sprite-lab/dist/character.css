@@ -1,0 +1,20 @@
+.character-page { width: min(100% - 2rem, 44rem); padding-block: clamp(1.2rem, 5vw, 4rem); }
+.character-panel { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--line); border-radius: .85rem; background: var(--surface); }
+.character-panel h1 { margin: 0 0 1.5rem; font-size: clamp(1.6rem, 5vw, 2.5rem); letter-spacing: -.04em; }
+#character-form { display: grid; gap: .65rem; }
+#character-name { width: 100%; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: .45rem; background: #302637; color: inherit; font: inherit; }
+#character-form fieldset { min-width: 0; margin: .5rem 0 0; padding: 0; border: 0; }
+#character-form legend { margin-bottom: .55rem; }
+.character-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.character-roles label { position: relative; display: grid; justify-items: center; gap: .2rem; padding: .55rem .25rem; border: 1px solid var(--line); border-radius: .5rem; background: #302637; cursor: pointer; }
+.character-roles label:has(:checked) { border-color: var(--accent); color: var(--accent); }
+.character-roles label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.character-roles input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.character-roles img { width: min(100%, 5rem); aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; }
+.character-action { display: inline-block; padding: .6rem .85rem; border: 1px solid transparent; border-radius: .45rem; background: var(--accent); color: #261c28; font: inherit; font-weight: 700; text-align: center; text-decoration: none; }
+.character-action:disabled { opacity: .6; }
+#character-identity { margin: 0 0 1rem; overflow-wrap: anywhere; }
+#character-status, #game-account-status { margin-top: .8rem; }
+@media (max-width: 26rem) {
+  .character-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

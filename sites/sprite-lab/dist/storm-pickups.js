@@ -6,6 +6,7 @@ class StormPickups {
   dropSpots = [
     { x: 147, y: 96 }, { x: 281, y: 178 }, { x: 173, y: 218 },
     { x: 284, y: 74 }, { x: 58, y: 139 }, { x: 365, y: 196 },
+    { x: 426, y: 225 }, { x: 224, y: 250 },
   ];
 
   constructor(interval) {
@@ -66,8 +67,8 @@ class StormPickups {
     if (this.storm.remaining <= 0) this.storm = null;
   }
 
-  draw(surface) {
-    for (const { x, y, age } of this.items) {
+  draw(surface, items = this.items) {
+    for (const { x, y, age } of items) {
       const landing = Math.min(1, age / this.landingTime);
       const top = Math.round(y - 10 - 29 * (1 - landing) ** 2 - 2 * Math.sin(age / 175));
       surface.save();
@@ -92,9 +93,9 @@ class StormPickups {
     }
   }
 
-  drawStorm(surface, width, height) {
-    if (!this.storm) return;
-    const { x, y, bolts, remaining } = this.storm;
+  drawStorm(surface, width, height, storm = this.storm) {
+    if (!storm) return;
+    const { x, y, bolts, remaining } = storm;
     const fade = remaining / this.stormDuration;
     const radius = Math.hypot(width, height) * (1 - fade) + 15;
     surface.save();

@@ -1,0 +1,6 @@
+CREATE TABLE recent_rooms (
+    account_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    room_id VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    title VARCHAR(24) CHARACTER SET utf8mb4 NOT NULL,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);

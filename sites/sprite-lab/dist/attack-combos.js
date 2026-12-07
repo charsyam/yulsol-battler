@@ -1,29 +1,34 @@
 const comboSteps = new Map();
 const comboNames = ["가로 공격", "세로 공격", "띄워올리기"];
+const airComboNames = ["공중 첫 공격", "공중 이어치기", "공중 마무리"];
+const airOpenerFrames = [20, 34, 16, 12];
+const comboFollowFrames = airOpenerFrames.map(ms => Math.round(ms / combatPacing.comboFollowSpeed));
+const airBoltFlight = 18;
+const comboBoltSpeed = 440;
 for (const chain of [
   [ACTION.ATTACK, ACTION.ATTACK_VERTICAL, ACTION.ATTACK_LIFT],
   [ACTION.DASH_ATTACK, ACTION.DASH_VERTICAL, ACTION.DASH_LIFT],
+  [ACTION.AIR_ATTACK, ACTION.AIR_VERTICAL, ACTION.AIR_FINISH],
 ]) {
+  const air = chain[0] === ACTION.AIR_ATTACK;
   for (const [index, id] of chain.entries()) {
-    comboSteps.set(id, { index, name: comboNames[index], next: chain[index + 1], dash: chain[0] === ACTION.DASH_ATTACK });
+    comboSteps.set(id, { index, name: (air ? airComboNames : comboNames)[index], next: chain[index + 1],
+      dash: chain[0] === ACTION.DASH_ATTACK, air });
   }
 }
 
 class AttackCombo {
-  constructor(windowMs) {
-    this.windowMs = windowMs;
-    this.reset();
-  }
+  constructor() { this.reset(); }
 
   reset() {
     this.action = null;
     this.chain = null;
     this.cast = null;
-    this.remaining = 0;
-    this.recovering = false;
+    this.heading = null;
+    this.followMs = null;
   }
 
-  start(action, continuation, cast) {
+  start(action, continuation, cast, heading) {
     if (!comboSteps.has(action)) {
       this.reset();
       return null;
@@ -31,8 +36,8 @@ class AttackCombo {
     this.action = action;
     this.chain = continuation ?? {};
     this.cast = cast;
-    this.remaining = 0;
-    this.recovering = false;
+    this.heading = heading;
+    this.followMs = null;
     return this.chain;
   }
 
@@ -40,66 +45,73 @@ class AttackCombo {
 
   missed(cast) { return Boolean(cast && cast === this.cast && !cast.hit); }
 
+  confirm(cast) {
+    const step = comboSteps.get(this.action);
+    if (cast !== this.cast || !step?.next) return;
+    this.followMs = step.air || step.dash
+      ? combatPacing.mobileComboInterval - combatPacing.realTime(comboFollowFrames[0])
+      : combatPacing.comboLinkDelay;
+  }
+
   finish(action) {
     if (action !== this.action) return;
-    if (comboSteps.get(action).next) {
-      this.remaining = this.windowMs;
-      this.recovering = true;
-    } else this.reset();
+    if (!comboSteps.get(action).next || (!this.cast?.hit && !this.cast?.inFlight)) this.reset();
   }
 
-  advance(elapsed, queued) {
-    if (!this.recovering) return;
-    this.remaining = Math.max(0, this.remaining - elapsed);
-    if (!this.remaining && !queued) this.reset();
-  }
-
-  canContinue(actor) {
-    if (this.remaining > 0) return true;
-    if (!this.action || actor.motion !== this.action || !actor.sequence) return false;
-    if (actor.sequence.behavior.projectile) return Boolean(actor.sequence.launched);
-    const first = actor.sequence.clip.frames.findIndex(frame => frame.boxes.hitbox);
-    return first >= 0 && actor.pose >= first;
-  }
-
-  input(actor, firstAction) {
-    const step = comboSteps.get(this.action);
-    if (!step) return { action: firstAction };
-    if (step.next && this.canContinue(actor)) return { action: step.next, continuation: this.chain, dash: step.dash };
-    return actor.motion === this.action && actor.sequence ? null : { action: firstAction };
+  advance(elapsed) {
+    if (this.followMs === null) return;
+    this.followMs -= elapsed;
+    if (this.followMs > 0) return;
+    this.followMs = null;
+    return { action: comboSteps.get(this.action).next, continuation: this.chain, direction: this.heading };
   }
 }
 
+const quickAirAttack = {
+  clips: new WeakMap(),
+  clip(actions) {
+    if (!this.clips.has(actions)) {
+      const source = actions[ACTION.AIR_ATTACK] ?? actions[ACTION.ATTACK];
+      this.clips.set(actions, { ...source, frames: source.frames.map((frame, pose) => ({ ...frame, ms: airOpenerFrames[pose] })) });
+    }
+    return this.clips.get(actions);
+  },
+};
+
 class ComboVariant {
-  constructor(style, { poses, durations, dashDurations, spread, reach, lift = null }) {
+  constructor(style, { poses, spread, reach, lift = null }) {
     this.style = style;
     this.poses = poses;
-    this.durations = durations;
-    this.dashDurations = dashDurations;
     this.spread = spread;
     this.reach = reach;
     this.lift = lift;
     this.clips = new WeakMap();
   }
 
-  clip(actions, direction, role, baseMotion) {
-    if (!actions[baseMotion]) return undefined;
+  clip(actions, direction, role, baseMotion, motion) {
+    const base = actions[baseMotion] ?? (baseMotion === ACTION.AIR_ATTACK ? actions[ACTION.ATTACK] : undefined);
+    if (!base) return undefined;
     if (!this.clips.has(actions)) this.clips.set(actions, new Map());
     const clips = this.clips.get(actions);
-    if (!clips.has(baseMotion)) {
+    if (!clips.has(motion)) {
       const source = actions[ACTION.ULTIMATE];
-      const base = actions[baseMotion];
       const authored = base.frames.flatMap(frame => frame.boxes.hitbox ? [frame.boxes.hitbox] : []);
       const peak = authored.reduce((largest, box) => !largest || box.width * box.height > largest.width * largest.height ? box : largest, null);
-      const box = this.hitbox(peak, direction);
-      const durations = baseMotion === ACTION.DASH_ATTACK ? this.dashDurations : this.durations;
+      const box = baseMotion === ACTION.AIR_ATTACK ? peak : this.hitbox(peak, direction);
+      let durations = comboFollowFrames;
+      if (motion === ACTION.LAUNCH) durations = [94, 77, 97, 116];
+      else if (baseMotion === ACTION.ATTACK) {
+        const average = base.frames.reduce((sum, frame) => sum + frame.ms, 0) / this.poses.length;
+        durations = this.poses.map((_, pose) => (base.frames.length === this.poses.length
+          ? base.frames[pose].ms : average) / combatPacing.comboFollowSpeed);
+      }
       const frames = this.poses.map((spritePose, pose) => ({
         spritePose, ms: durations[pose], fx: pose > 0,
         boxes: { ...source.frames[spritePose].boxes, hitbox: pose === 1 || pose === 2 ? box : null },
       }));
-      clips.set(baseMotion, { sheet: source.sheet, frames, comboFx: { style: this.style, role } });
+      clips.set(motion, { sheet: source.sheet, frames, comboFx: { style: this.style, role } });
     }
-    return clips.get(baseMotion);
+    return clips.get(motion);
   }
 
   hitbox(box, direction) {
@@ -113,10 +125,12 @@ class ComboVariant {
 }
 
 const verticalAttack = new ComboVariant("vertical", {
-  poses: [1, 3, 5, 6], durations: [84, 73, 89, 110], dashDurations: [53, 64, 76, 55], spread: .78, reach: 1.42,
+  poses: [1, 3, 5, 6],
+  spread: .78, reach: 1.42,
 });
 const liftAttack = new ComboVariant("lift", {
-  poses: [2, 4, 6, 7], durations: [94, 77, 97, 116], dashDurations: [55, 69, 82, 60], spread: 1.05, reach: 1.33,
+  poses: [2, 4, 6, 7],
+  spread: 1.05, reach: 1.33,
   lift: { duration: 365, peak: 22 },
 });
 

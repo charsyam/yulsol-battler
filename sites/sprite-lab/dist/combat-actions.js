@@ -23,7 +23,7 @@ class MeleeAction extends BattleAction {
     this.baseMotion = baseMotion;
   }
 
-  clip(actions, direction, role) { return this.variant?.clip(actions, direction, role, this.baseMotion); }
+  clip(actions, direction, role) { return this.variant?.clip(actions, direction, role, this.baseMotion, this.id); }
   frame(world, actor) { world.meleeHits(actor); }
   orderHits(world, actor, hits) { return hits; }
   knockbackForHit() { return undefined; }
@@ -70,6 +70,24 @@ class DashAction extends BattleAction {
   }
 }
 
+const rollFrames = [55, 55, 56, 110];
+const rollTravelMs = combatPacing.realTime(rollFrames[0] + rollFrames[1] + rollFrames[2]);
+
+class RollAction extends BattleAction {
+  clips = new WeakMap();
+
+  constructor() { super(ACTION.ROLL); }
+
+  clip(actions) {
+    if (!this.clips.has(actions)) {
+      const source = actions[ACTION.DASH];
+      const frames = source.frames.map((frame, pose) => ({ ...frame, ms: rollFrames[pose] }));
+      this.clips.set(actions, { ...source, frames });
+    }
+    return this.clips.get(actions);
+  }
+}
+
 class DashAttackAction extends MeleeAction {
   constructor(id = ACTION.DASH_ATTACK, variant) {
     super(id, { interrupt: ACTION.DASH, variant, baseMotion: ACTION.DASH_ATTACK });
@@ -80,7 +98,10 @@ class DashAttackAction extends MeleeAction {
     return hits.sort((first, second) => (first.victim.x - second.victim.x) * dx + (first.victim.y - second.victim.y) * dy);
   }
 
-  knockbackForHit(index) { return [32, 24, 17][Math.min(index, 2)]; }
+  knockbackForHit(index) {
+    const distances = comboSteps.get(this.id)?.next ? [12, 8, 4] : [32, 24, 17];
+    return distances[Math.min(index, 2)];
+  }
 
   step(world, actor, elapsed) {
     return world.move(actor, elapsed, { rush: true, throughActors: true, sweep: true });
@@ -95,10 +116,6 @@ class JumpAction extends BattleAction {
   step(world, actor, elapsed) {
     return world.move(actor, elapsed, { steer: true, turn: true });
   }
-}
-
-class AirAttackAction extends MeleeAction {
-  constructor() { super(ACTION.AIR_ATTACK, { interrupt: ACTION.JUMP }); }
 }
 
 class WhirlwindAction extends WindupMeleeAction {
@@ -145,21 +162,22 @@ class GroundSuperAction extends BattleAction {
 
   hitbox(world, actor) { return world.frameBox(actor, this.id, actor.direction, actor.pose, "hitbox"); }
 
-  area(actor, box = this.bounds) {
+  area(world, actor, box = this.bounds) {
     const center = actor.sequence.center;
+    const scale = (actor.sequence.radiusScale ?? 1) * (world.attackRangeScale?.(actor) ?? 1);
     return { x: center.x + box.x + box.width / 2, y: center.y + box.y + box.height / 2,
-      rx: box.width / 2, ry: box.height / 2 };
+      rx: box.width * scale / 2, ry: box.height * scale / 2 };
   }
 
   frame(world, actor) {
     const box = this.hitbox(world, actor);
-    if (box) world.groundHits(actor, this.area(actor, box), this.knockback);
+    if (box) world.groundHits(actor, this.area(world, actor, box), this.knockback);
   }
 
   drawHitbox(world, actor, surface) {
     const box = this.hitbox(world, actor);
     if (!box) return;
-    traceGroundEllipse(surface, this.area(actor, box));
+    traceGroundEllipse(surface, this.area(world, actor, box));
     surface.strokeStyle = "#ff8ca0";
     surface.stroke();
   }
@@ -179,15 +197,9 @@ class ThunderSlamAction extends GroundSuperAction {
     actor.sequence.radiusScale = 1 + world.upgradeRank(actor, "thunder") * .18;
   }
 
-  area(actor, box = this.bounds) {
-    const area = super.area(actor, box);
-    const scale = actor.sequence.radiusScale;
-    return { ...area, rx: area.rx * scale, ry: area.ry * scale };
-  }
-
   drawGround(world, actor, surface) {
     const box = this.hitbox(world, actor);
-    const area = this.area(actor, box ?? this.bounds);
+    const area = this.area(world, actor, box ?? this.bounds);
     const phase = actor.pose - this.strike;
     surface.save();
     traceGroundEllipse(surface, area);
@@ -210,7 +222,7 @@ class ThunderSlamAction extends GroundSuperAction {
     const phase = actor.pose - this.strike;
     if (phase < 0 || actor.pose > this.fade) return;
     const box = this.hitbox(world, actor);
-    const { x, y, rx, ry } = this.area(actor, box ?? this.bounds);
+    const { x, y, rx, ry } = this.area(world, actor, box ?? this.bounds);
     surface.save();
     surface.globalAlpha = Math.max(.13, 1 - phase * .16);
     for (let i = 0; i < 8; i += 1) {
@@ -262,14 +274,14 @@ class GravityWellAction extends GroundSuperAction {
   step(world, actor, elapsed) {
     if (actor.pose >= 2 && actor.pose < this.strike) {
       const speed = 125 * (1 + world.upgradeRank(actor, "pull") * .35);
-      world.pullGroundVictims(actor, this.area(actor), speed * elapsed / 1000);
+      world.pullGroundVictims(actor, this.area(world, actor), speed * elapsed / 1000);
     }
     return true;
   }
 
   drawGround(world, actor, surface) {
     const box = this.hitbox(world, actor);
-    const area = this.area(actor, box ?? this.bounds);
+    const area = this.area(world, actor, box ?? this.bounds);
     surface.save();
     traceGroundEllipse(surface, area);
     surface.fillStyle = box ? "#bb79ff67" : "#2d1d5c63";
@@ -282,7 +294,7 @@ class GravityWellAction extends GroundSuperAction {
   }
 
   drawEffect(world, actor, surface) {
-    const { x, y, rx, ry } = this.area(actor, this.hitbox(world, actor) ?? this.bounds);
+    const { x, y, rx, ry } = this.area(world, actor, this.hitbox(world, actor) ?? this.bounds);
     const phase = actor.pose - this.strike;
     surface.save();
     if (phase < 0) {
@@ -339,7 +351,7 @@ class SanctuaryAction extends GroundSuperAction {
 
   drawGround(world, actor, surface) {
     const box = this.hitbox(world, actor);
-    const area = this.area(actor, box ?? this.bounds);
+    const area = this.area(world, actor, box ?? this.bounds);
     const phase = actor.pose - this.strike;
     surface.save();
     surface.globalAlpha = Math.min(1, 1.55 - Math.max(0, phase) * .16);
@@ -366,7 +378,7 @@ class SanctuaryAction extends GroundSuperAction {
   drawEffect(world, actor, surface) {
     const phase = actor.pose - this.strike;
     if (phase < 0 || phase > 4) return;
-    const { x, y, rx, ry } = this.area(actor, this.hitbox(world, actor) ?? this.bounds);
+    const { x, y, rx, ry } = this.area(world, actor, this.hitbox(world, actor) ?? this.bounds);
     surface.save();
     surface.globalAlpha = 1 - phase * .19;
     for (let i = 0; i < 6; i += 1) {
@@ -391,11 +403,14 @@ const actionBehaviors = new Map([
   new BattleAction(ACTION.IDLE),
   new BattleAction(ACTION.WALK),
   new DashAction(ACTION.DASH),
+  new RollAction(),
   new DashAttackAction(),
   new DashAttackAction(ACTION.DASH_VERTICAL, verticalAttack),
   new DashAttackAction(ACTION.DASH_LIFT, liftAttack),
   new JumpAction(ACTION.JUMP),
-  new AirAttackAction(),
+  new MeleeAction(ACTION.AIR_ATTACK, { variant: quickAirAttack, interrupt: ACTION.JUMP }),
+  new MeleeAction(ACTION.AIR_VERTICAL, { variant: verticalAttack, baseMotion: ACTION.AIR_ATTACK }),
+  new MeleeAction(ACTION.AIR_FINISH, { variant: liftAttack, baseMotion: ACTION.AIR_ATTACK }),
   new MeleeAction(ACTION.ATTACK),
   new MeleeAction(ACTION.ATTACK_VERTICAL, { variant: verticalAttack, baseMotion: ACTION.ATTACK }),
   new MeleeAction(ACTION.ATTACK_LIFT, { variant: liftAttack, baseMotion: ACTION.ATTACK }),
@@ -418,19 +433,22 @@ class CharacterCombat {
 
   action(id) { return this.overrides.get(id) ?? actionBehaviors.get(id); }
   clip(actions, id, direction, role) {
-    const derived = id === this.superMove || id === ACTION.LAUNCH || comboSteps.has(id);
+    if (id === ACTION.AIR_ATTACK) return quickAirAttack.clip(actions);
+    const derived = id === this.superMove || id === ACTION.LAUNCH || id === ACTION.ROLL || comboSteps.has(id);
     return actions[id] ?? (derived ? this.action(id).clip?.(actions, direction, role) : undefined);
   }
-  input(button) { return button === ACTION.SUPER ? this.superMove : button; }
+  input(button, actor) {
+    if (button === ACTION.ATTACK && actor.air) return ACTION.AIR_ATTACK;
+    return button === ACTION.SUPER ? this.superMove : button;
+  }
 }
 
 class SwordsmanCombat extends CharacterCombat {
   constructor() { super({ superMove: ACTION.WHIRLWIND }); }
 
   input(button, actor) {
-    if (button !== ACTION.ATTACK) return super.input(button);
-    if (actor.motion === ACTION.DASH) return ACTION.DASH_ATTACK;
-    return actor.air ? ACTION.AIR_ATTACK : ACTION.ATTACK;
+    if (button === ACTION.ATTACK && actor.motion === ACTION.DASH) return ACTION.DASH_ATTACK;
+    return super.input(button, actor);
   }
 }
 
@@ -440,6 +458,9 @@ const characterCombat = Object.freeze({
     new ProjectileAction(ACTION.ATTACK),
     new ProjectileAction(ACTION.ATTACK_VERTICAL, { variant: verticalAttack, baseMotion: ACTION.ATTACK }),
     new ProjectileAction(ACTION.ATTACK_LIFT, { variant: liftAttack, baseMotion: ACTION.ATTACK }),
+    new ProjectileAction(ACTION.AIR_ATTACK, { variant: quickAirAttack, interrupt: ACTION.JUMP }),
+    new ProjectileAction(ACTION.AIR_VERTICAL, { variant: verticalAttack, baseMotion: ACTION.AIR_ATTACK }),
+    new ProjectileAction(ACTION.AIR_FINISH, { variant: liftAttack, baseMotion: ACTION.AIR_ATTACK }),
     new UltimateProjectileAction(ACTION.ULTIMATE, { cooldown: actionBehaviors.get(ACTION.ULTIMATE).cooldown }),
   ] }),
   monk: new CharacterCombat({ superMove: ACTION.THUNDER_SLAM }),

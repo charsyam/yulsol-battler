@@ -1,0 +1,45 @@
+.account-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 1.25rem;
+  background: radial-gradient(ellipse at top, #342636, #18151e 65%);
+}
+.account-card {
+  width: min(100%, 25rem);
+  padding: 1.45rem;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--surface);
+}
+.account-card h1 { margin: 0 0 1.3rem; font-size: 1.25rem; }
+.account-modes { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.account-modes button { flex: 1; }
+.account-card button, .account-card input {
+  min-height: 2.65rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: #302637;
+  color: inherit;
+  font: inherit;
+}
+.account-modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.account-card form, .account-registration-fields, .account-name-field { display: grid; gap: .4rem; }
+.account-registration-fields > input[type="email"] { margin-bottom: .45rem; }
+.account-card h2 { margin: 0; font-size: 1.05rem; }
+#account-verification-info { color: var(--muted); font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
+.account-card .account-back { margin-top: .65rem; }
+.account-card label { font-weight: 600; }
+.account-card small { color: var(--muted); margin-bottom: .45rem; }
+.account-card .account-submit { margin-top: .45rem; background: var(--accent); color: #261c28; font-weight: 700; }
+.account-card button:disabled { opacity: .55; cursor: wait; }
+.account-status { margin: .3rem 0; color: #ffbbad; font-size: .9rem; }
+.account-status[data-success] { color: #b1e4a1; }
+.game-account { display: flex; align-items: center; gap: .55rem; max-width: 100%; margin-left: auto; }
+.game-account output { overflow-wrap: anywhere; font-size: .875rem; }
+.game-account button { padding: .3rem .5rem; border: 1px solid var(--line); border-radius: .4rem; color: inherit; background: #302637; white-space: nowrap; }
+.game-account-status { margin: 0; color: #ffbbad; font-size: .8rem; }
+@media (max-width: 35rem) {
+  .masthead-inner:has(.game-account) { flex-wrap: wrap; padding-block: .6rem; gap: .45rem; }
+}

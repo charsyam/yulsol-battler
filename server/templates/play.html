@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="네 직업의 탑뷰 캐릭터로 이동, 기본 공격, 필살기를 연습할 수 있는 플레이 화면">
+  <title>YulSol Battler · 캐릭터 조작</title>
+  <link rel="stylesheet" href="gallery.css?v=5">
+  <link rel="stylesheet" href="account.css?v=3">
+  <link rel="stylesheet" href="play.css?v=25">
+  <script src="account.js?v=6" defer></script>
+  <script src="action-ids.js?v=12" defer></script>
+  <script src="play-keys.js?v=8" defer></script>
+  <script src="combat-pacing.js?v=11" defer></script>
+  <script src="attack-combos.js?v=9" defer></script>
+  <script src="combat-actions.js?v=19" defer></script>
+  <script src="encounter-actions.js?v=9" defer></script>
+  <script src="combat-audio.js?v=2" defer></script>
+  <script src="facing-directions.js?v=1" defer></script>
+  <script src="storm-pickups.js?v=3" defer></script>
+  <script src="recovery-pickups.js?v=6" defer></script>
+  <script src="attack-growth.js?v=3" defer></script>
+  <script src="combat-growth.js?v=4" defer></script>
+  <script src="sprite-palettes.js?v=2" defer></script>
+  <script src="online-motion.js?v=16" defer></script>
+  <script src="scenario-view.js?v=6" defer></script>
+  <script src="mmo.js?v=42" defer></script>
+  <script src="play.js?v=77" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span class="wordmark"><i aria-hidden="true"></i> YulSol Battler</span>
+      <a class="play-back" href="/lobby">방 목록</a>
+      <a class="play-back" href="topdown.html">스프라이트 갤러리</a>
+      <div class="game-account" id="game-account" hidden><output></output><button type="button">로그아웃</button></div>
+    </div>
+  </header>
+  <main class="wrap play-main">
+    <header class="intro">
+      <h1>캐릭터 조작</h1>
+      <p id="online-status" role="status" hidden></p>
+      <p class="game-account-status" id="game-account-status" role="status" hidden></p>
+    </header>
+    <div class="gallery">
+      <section class="viewer" aria-label="플레이 맵">
+        <div class="battle-hud" id="battle-hud" aria-label="전투 상태" hidden>
+          <div id="battle-health" class="battle-health"></div>
+          <div class="battle-mana"><label for="battle-mp-gauge">MP</label><progress id="battle-mp-gauge" max="1" value="0"></progress><output id="battle-mp-count" for="battle-mp-gauge"></output></div>
+          <progress id="online-xp-gauge" class="visually-hidden" aria-label="변신 경험치" max="100" value="0" hidden></progress>
+          <span class="visually-hidden" role="status" id="online-transform-status"></span>
+          <div class="reinforcement-status">
+            <span id="online-room-score" hidden></span>
+            <span id="online-respawns" hidden></span>
+            <span id="battle-wave"></span>
+            <span id="enemy-count"></span>
+            <span id="recovery-status" hidden>회복 중 · 초당 HP 10</span>
+            <span id="recovery-pickup-status" hidden title="HP 또는 MP가 부족하면 물약을 줍는 즉시 사용합니다."></span>
+            <span id="attack-growth-status" hidden title="성장 결정을 주우면 잠시 좌우 방향도 함께 공격합니다."></span>
+            <output id="online-item-feedback" aria-live="polite" hidden></output>
+            <span class="next-reinforcement" id="next-reinforcement"></span>
+            <span class="next-reinforcement" id="storm-pickup-status" title="폭풍 결정을 주우면 살아 있는 적 모두가 피해를 받습니다."></span>
+          </div>
+        </div>
+        <div class="play-field">
+          <canvas id="play-map" width="{{map_width}}" height="{{map_height}}" data-layout-version="11" tabindex="0" aria-label="캐릭터 훈련 맵" aria-describedby="play-keys">
+            훈련 맵을 보려면 캔버스를 지원하는 브라우저가 필요합니다.
+          </canvas>
+          <p class="play-load" id="play-load" role="status">스프라이트를 불러오는 중입니다.</p>
+          <div class="online-entry" id="online-entry" hidden>
+            <form id="online-join" aria-label="온라인 입장">
+              <label for="online-name">플레이어 이름</label>
+              <div class="online-entry-fields">
+                <output id="online-name"></output>
+                <button type="submit">입장</button>
+              </div>
+              <output id="online-join-status" role="status"></output>
+            </form>
+          </div>
+          <div class="battle-end" id="battle-end" hidden>
+            <p id="battle-result" role="status"></p>
+            <button id="battle-restart" type="button">다시 시작</button>
+          </div>
+          <div class="battle-end" id="scenario-end" hidden>
+            <p role="status">잠든 유적 클리어</p>
+            <a href="/lobby">방 목록으로</a>
+          </div>
+          <div class="battle-end" id="play-paused" hidden>
+            <p role="status">일시정지</p>
+            <button id="play-resume" type="button">계속하기</button>
+          </div>
+        </div>
+        <div class="potion-bar" role="group" aria-label="아이템 슬롯" hidden>
+          <button type="button" data-potion-slot="1" data-keybind="item1" title="회복 물약 사용 · 최대 HP 8 회복" disabled><kbd>1</kbd><span>회복 물약</span><output>0</output></button>
+          <button type="button" data-potion-slot="2" data-keybind="item2" title="마나 물약 사용 · 최대 MP 20 회복" disabled><kbd>2</kbd><span>마나 물약</span><output>0</output></button>
+          <button type="button" data-potion-slot="3" data-keybind="item3" disabled><kbd>3</kbd><span>빈 슬롯</span></button>
+          <button type="button" data-potion-slot="4" data-keybind="item4" disabled><kbd>4</kbd><span>빈 슬롯</span></button>
+        </div>
+        <section class="battle-upgrade" id="battle-upgrade" aria-labelledby="upgrade-title" hidden>
+          <h2 id="upgrade-title">정예 격파 · 강화 선택</h2>
+          <div id="upgrade-options" class="upgrade-options"></div>
+        </section>
+        <div class="play-toolbar">
+          <p id="play-keys">방향키 또는 <kbd>W</kbd> <kbd>Q</kbd> <kbd>X</kbd> <kbd>R</kbd>로 이동 · <kbd>Space</kbd>로 점프<br>같은 방향 두 번 누르면 대시 · 타격 뒤 <kbd>A</kbd>로 3단 연계</p>
+          <div id="play-directions" class="play-directions" role="group" aria-label="터치 방향키">
+            <button type="button" data-direction="north" data-keybind="north" aria-label="위로 이동" disabled>↑</button>
+            <button type="button" data-direction="west" data-keybind="west" aria-label="왼쪽으로 이동" disabled>←</button>
+            <button type="button" data-direction="south" data-keybind="south" aria-label="아래로 이동" disabled>↓</button>
+            <button type="button" data-direction="east" data-keybind="east" aria-label="오른쪽으로 이동" disabled>→</button>
+          </div>
+          <div class="play-attacks" role="group" aria-label="점프와 공격 기술">
+            <button type="button" id="play-jump" data-keybind="jump" aria-keyshortcuts="Space" disabled>점프 <kbd>Space</kbd></button>
+            <button type="button" id="online-dash" hidden disabled>대시</button>
+            <button type="button" id="online-roll" data-keybind="roll" aria-keyshortcuts="Shift" hidden disabled>구르기 <kbd>Shift</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" id="online-transform" data-keybind="transform" aria-keyshortcuts="G" title="내 체력바 아래 XP를 채워 변신할 수 있습니다." hidden disabled>변신 <kbd>G</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="attack" data-keybind="attack" aria-keyshortcuts="A" disabled>기본 공격 <kbd>A</kbd></button>
+            <button type="button" data-action="launch" data-keybind="launch" aria-keyshortcuts="F" disabled>띄워올리기 <kbd>F</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="ultimate" data-keybind="ultimate" aria-keyshortcuts="S" disabled>필살기 <kbd>S</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="whirlwind" data-keybind="super" aria-keyshortcuts="D" disabled hidden>휠윈드 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="gravityWell" data-keybind="super" aria-keyshortcuts="D" disabled hidden>중력 우물 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="thunderSlam" data-keybind="super" aria-keyshortcuts="D" disabled hidden>천둥 강타 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="sanctuary" data-keybind="super" aria-keyshortcuts="D" disabled hidden>성역 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" id="play-pause" data-keybind="pause" aria-keyshortcuts="Escape" aria-controls="play-paused" disabled>일시정지 <kbd>Esc</kbd></button>
+            <button type="button" id="play-sound" aria-pressed="true">효과음 켜짐</button>
+          </div>
+          <output class="play-attack-feedback" id="play-attack-feedback" aria-live="polite"></output>
+          <output class="play-attack-feedback" id="play-combo" hidden></output>
+        </div>
+        <form id="online-chat" class="online-chat" hidden>
+          <label for="online-message">방 채팅</label>
+          <input id="online-message" type="text" maxlength="100" autocomplete="off" placeholder="Enter로 채팅" required disabled>
+          <button type="submit" disabled>보내기</button>
+        </form>
+        <p id="online-chat-message" class="visually-hidden" aria-live="polite"></p>
+      </section>
+      <aside class="sidebar play-sidebar">
+        <details class="key-settings" id="play-key-settings">
+          <summary>키 설정</summary>
+          <p>바꿀 키를 선택하고 새 키를 누르세요.</p>
+          <div class="key-setting-rows"></div>
+          <output role="status"></output>
+          <button type="button" id="play-keys-reset">기본 키 복원</button>
+        </details>
+        <h2>직업 선택</h2>
+        <div id="play-roles" role="group" aria-label="플레이할 직업"></div>
+        <fieldset class="palette-settings" id="play-palette">
+          <legend>외형 색상</legend>
+          <label>주색 <select data-outfit-color></select></label>
+          <label>장식 <select data-trim-color></select></label>
+        </fieldset>
+        <p class="sword-combos" id="sword-combos" hidden>대시 중 A로 돌진 베기 · 점프 중 A로 내려 베기 · 휠윈드 중 이동 가능</p>
+        <label class="play-collision"><input type="checkbox" id="play-boxes"> 충돌 박스 표시</label>
+        <p id="battle-growth" class="battle-stats"></p>
+        <details class="battle-formula">
+          <summary>공격력 산정 공식</summary>
+          <p>물리 공격은 힘과 방어력, 마법 공격은 지능과 항마력을 사용합니다. 치명타는 방어 적용 전 피해를 1.5배로 높입니다.</p>
+          <p>필살기는 MP 12, 초필살기는 MP 23을 사용합니다. MP는 초당 7씩 회복합니다.</p>
+          <label>기본 공격 배율 <input id="basic-multiplier" type="number" min="0.1" step="0.1"></label>
+          <label>필살기 배율 <input id="ultimate-multiplier" type="number" min="0.1" step="0.1"></label>
+        </details>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

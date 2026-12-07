@@ -1,13 +1,15 @@
 class CombatPacing {
   animationStretch = 1.15;
-  enemyMoveScale = .8;
+  enemyMoveScale = .84;
   regularEnemySpeed = 40;
   spawnDelay = 700;
   spawnStagger = 270;
-  regularAttackDelay = 1060;
+  regularAttackDelay = 980;
   attackStagger = 170;
   stormDropInterval = 60000;
-  comboInputWindow = 350;
+  comboFollowSpeed = .9;
+  comboLinkDelay = 100;
+  mobileComboInterval = 4 * 1000 / 30;
   encounterRecovery = 1000;
   launchCooldown = 1500;
   attackGrowthDuration = 10000;

@@ -1,0 +1,302 @@
+const scenarioMonsters = {
+  briarling: { name: "가시뿌리", file: "briarling.png", color: "#edac6d", height: 33 },
+  stonehound: { name: "바위 사냥개", file: "stone-hound.png", color: "#b8dc93", height: 39, elite: true },
+  sporeweaver: { name: "포자술사", file: "spore-weaver.png", color: "#d2a0ed", height: 36 },
+  tunnelmaw: { name: "굴이빨", file: "tunnel-maw.png", color: "#efa682", height: 34, elite: true },
+  shardwisp: { name: "수정 정령", file: "shard-wisp.png", color: "#8be6eb", height: 41 },
+  ironbulwark: { name: "철벽 파수꾼", file: "iron-bulwark.png", color: "#96ddc8", height: 48, elite: true, shielded: true },
+  ruinguardian: { name: "유적 수호자", file: "ruin-guardian.png", color: "#dfb5ff", height: 94, scale: 1.55, boss: true },
+  fenstalker: { name: "갈대 잠복꾼", file: "fen-stalker.png", color: "#abd488", height: 34, theme: "marsh" },
+  boglantern: { name: "늪 등불", file: "bog-lantern.png", color: "#ffd292", height: 39, theme: "marsh" },
+  mirecolossus: { name: "수렁 거신", file: "mire-colossus.png", color: "#c5e792", height: 76, scale: 1.55, boss: true, theme: "marsh" },
+  rimewolf: { name: "서리늑대", file: "rime-wolf.png", color: "#b9e8ff", height: 39, theme: "glacier" },
+  icemantis: { name: "얼음 사마귀", file: "ice-mantis.png", color: "#acccff", height: 51, elite: true, theme: "glacier" },
+  glacierwarden: { name: "빙하 파수왕", file: "glacier-warden.png", color: "#c8cbff", height: 93, scale: 1.55, boss: true, theme: "glacier" },
+};
+const survivalBoss = { name: "전장 수호자", file: "ruin-guardian.png", color: "#dfb5ff",
+  height: 73, scale: 1.2, boss: true };
+
+const terrainChunkSize = 240;
+const terrainChunkLimit = 32;
+const wildSoil = { grove: ["#21332b", "#25382c"], scree: ["#34343d", "#3a3940"] };
+const scenarioSoil = {
+  marsh: { grove: ["#203f3c", "#284844"], scree: ["#354c46", "#3b544c"] },
+  glacier: { scree: ["#6b869b", "#738da1"] },
+};
+const scenerySprites = {
+  oak: { file: "oak.png", width: 72, height: 88 },
+  pine: { file: "pine.png", width: 60, height: 96 },
+  boulders: { file: "boulders.png", width: 72, height: 46 },
+};
+let sceneryLoad;
+
+function loadScenarioScenery() {
+  return sceneryLoad ??= Promise.all(Object.values(scenerySprites).map(sprite => {
+    const image = new Image();
+    sprite.image = image;
+    image.src = "assets/scenario/scenery/" + sprite.file;
+    return image.decode().catch(() => undefined);
+  }));
+}
+
+function wildsObstacle(prop) {
+  return prop.art === "grove" || prop.art === "scree";
+}
+
+function sceneryImage(sprite, theme) {
+  if (theme !== "glacier") return sprite.image;
+  if (!sprite.glacierImage) {
+    const image = document.createElement("canvas");
+    image.width = sprite.image.naturalWidth;
+    image.height = sprite.image.naturalHeight;
+    const surface = image.getContext("2d");
+    surface.filter = "grayscale(.65) brightness(1.35) sepia(.16) hue-rotate(166deg)";
+    surface.drawImage(sprite.image, 0, 0);
+    sprite.glacierImage = image;
+  }
+  return sprite.glacierImage;
+}
+
+function natureProp(art, center, depth, scale, flip = false, theme) {
+  const sprite = scenerySprites[art];
+  const width = Math.round(sprite.width * scale);
+  const height = Math.round(sprite.height * scale);
+  const x = Math.round(center - width / 2);
+  const y = depth - height;
+  return { x, y, width, depth, draw() {
+    ctx.save();
+    ctx.fillStyle = "#141c20a8";
+    ctx.beginPath();
+    ctx.ellipse(center, depth - 4, width * .39, height * .11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (sprite.image?.naturalWidth) {
+      if (player.hp && player.y < depth && player.y > y + 12 && Math.abs(player.x - center) < width * .35) {
+        ctx.globalAlpha = .55;
+      }
+      ctx.translate(flip ? x + width : x, y);
+      if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(sceneryImage(sprite, theme), 0, 0, width, height);
+    }
+    ctx.restore();
+  } };
+}
+
+class ScenarioTerrain {
+  constructor(layout) {
+    this.width = layout.width;
+    this.height = layout.height;
+    this.seed = layout.seed;
+    this.theme = layout.theme;
+    this.floor = layout.floor;
+    this.gateColumns = [...new Set(layout.obstacles.filter(prop => prop.gate).map(prop => prop.x))];
+    this.chunks = new Map();
+    this.cellSize = layout.wildsCell ?? 48;
+    this.hasWilds = Boolean(layout.wildsCell);
+    this.cols = Math.ceil(this.width / this.cellSize);
+    this.rows = Math.ceil(this.height / this.cellSize);
+    this.wilds = new Array(this.cols * this.rows);
+    for (const prop of layout.obstacles.filter(wildsObstacle)) this.placeWilds(prop);
+    this.minimap = document.createElement("canvas");
+    this.minimap.width = 106;
+    this.minimap.height = 43;
+    const map = this.minimap.getContext("2d");
+    fill(map, "#201e2cde", 0, 0, this.minimap.width, this.minimap.height);
+    for (const path of this.floor) {
+      fill(map, "#505849", 1 + path.x * 104 / this.width, 1 + path.y * 41 / this.height,
+        Math.max(1, path.width * 104 / this.width), Math.max(1, path.height * 41 / this.height));
+    }
+  }
+
+  placeWilds(prop) {
+    const size = this.cellSize;
+    for (let row = prop.y / size; row < (prop.y + prop.height) / size; row += 1) {
+      for (let col = prop.x / size; col < (prop.x + prop.width) / size; col += 1) {
+        const seed = (Math.imul(col + this.seed, 374761393) ^ Math.imul(row + 59, 668265263)) >>> 0;
+        const rock = prop.art === "scree" ? seed % 7 !== 0 : seed % 9 === 0;
+        const art = rock ? "boulders" : seed % 3 === 0 ? "pine" : "oak";
+        const x = col * size + size / 2 + (seed & 7) - 3;
+        const depth = row * size + size - 5 - ((seed >>> 8) & 7);
+        const scale = .87 + ((seed >>> 16) & 7) * .035;
+        this.wilds[row * this.cols + col] = { kind: prop.art, sprite: natureProp(art, x, depth, scale, seed % 2 === 0, this.theme) };
+      }
+    }
+  }
+
+  visibleProps(view) {
+    const size = this.cellSize;
+    const left = Math.max(0, Math.floor((view.x - 44) / size));
+    const right = Math.min(this.cols, Math.ceil((view.x + W + 44) / size));
+    const top = Math.max(0, Math.floor((view.y - 16) / size));
+    const bottom = Math.min(this.rows, Math.ceil((view.y + H + 106) / size));
+    const props = [];
+    for (let row = top; row < bottom; row += 1) {
+      for (let col = left; col < right; col += 1) {
+        const cell = this.wilds[row * this.cols + col];
+        if (cell) props.push(cell.sprite);
+      }
+    }
+    return props;
+  }
+
+  palette(x) {
+    if (this.theme === "marsh") return terrainPalettes.marsh;
+    if (this.theme === "glacier") return terrainPalettes.glacier;
+    const region = this.gateColumns.findIndex(gate => x < gate);
+    const themes = ["garden", "marsh", "quarry", "ruins", "quarry", "marsh"];
+    return terrainPalettes[region === -1 ? "ruins" : themes[region]];
+  }
+
+  draw(surface, view) {
+    const size = terrainChunkSize;
+    for (let y = Math.floor(view.y / size) * size; y < view.y + H; y += size) {
+      for (let x = Math.floor(view.x / size) * size; x < view.x + W; x += size) {
+        const key = x + "," + y;
+        const chunk = this.chunks.get(key) ?? this.paintChunk(x, y);
+        this.chunks.delete(key);
+        this.chunks.set(key, chunk);
+        while (this.chunks.size > terrainChunkLimit) this.chunks.delete(this.chunks.keys().next().value);
+        surface.drawImage(chunk, x - view.x, y - view.y);
+      }
+    }
+  }
+
+  paintChunk(left, top) {
+    const size = terrainChunkSize;
+    const right = left + size;
+    const bottom = top + size;
+    const chunk = document.createElement("canvas");
+    chunk.width = chunk.height = size;
+    const ground = chunk.getContext("2d", { alpha: false });
+    ground.translate(-left, -top);
+    for (let x = left; x < right; x += 12) {
+      const palette = this.palette(x);
+      for (let y = top; y < bottom; y += 12) {
+        const seed = (Math.imul(x + this.seed, 31) ^ Math.imul(y + 43, 1171) ^ Math.imul(x + y, 97)) >>> 0;
+        const cell = this.wilds[Math.floor(y / this.cellSize) * this.cols + Math.floor(x / this.cellSize)];
+        const soil = cell && (scenarioSoil[this.theme]?.[cell.kind] ?? wildSoil[cell.kind]);
+        const color = soil ? soil[(seed >>> 3) & 1] : palette.ground[(seed >>> 4) % palette.ground.length];
+        fill(ground, color, x, y, 12, 12);
+        if (seed % 5 === 0) fill(ground, palette.flecks[seed % 2], x + 3, y + 5, 4, 2);
+      }
+    }
+    for (const slab of this.floor) {
+      const end = slab.x + slab.width;
+      const foot = slab.y + slab.height;
+      if (end + 4 <= left || slab.x - 4 >= right || foot + 4 <= top || slab.y - 4 >= bottom) continue;
+      const palette = this.palette(slab.x + slab.width / 2);
+      fill(ground, palette.edge, slab.x - 3, slab.y - 3, slab.width + 6, slab.height + 6);
+      fill(ground, palette.grout, slab.x, slab.y, slab.width, slab.height);
+      const startX = slab.x + Math.max(0, Math.floor((left - slab.x) / 16)) * 16;
+      const startY = slab.y + Math.max(0, Math.floor((top - slab.y) / 12)) * 12;
+      for (let x = startX; x < Math.min(end, right); x += 16) {
+        for (let y = startY; y < Math.min(foot, bottom); y += 12) {
+          const stone = palette.stones[((Math.floor(x / 16) ^ Math.floor(y / 12)) >>> 0) % palette.stones.length];
+          fill(ground, stone, x, y, Math.min(15, end - x), Math.min(11, foot - y));
+        }
+      }
+    }
+    return chunk;
+  }
+}
+
+function scenarioDestination(scenario, actor) {
+  const [x, y] = actor.pathHint ?? scenario.objective;
+  if (terrain instanceof ScenarioTerrain && !terrain.hasWilds) {
+    const gates = arenaObstacles.filter(gate => gate.gate && gate.gate <= scenario.stage
+      && actor.x < gate.x + gate.width + 12 && gate.x < x);
+    if (gates.length) {
+      const opening = gates.filter(gate => gate.gate === gates[0].gate)
+        .reduce((near, gate) => Math.abs(gate.y + gate.height / 2 - actor.y) <
+          Math.abs(near.y + near.height / 2 - actor.y) ? gate : near);
+      return { x: opening.x + opening.width + 28, y: opening.y + opening.height / 2 };
+    }
+    const entrance = arenaObstacles.find(gate => gate.gate === scenario.stage);
+    if (entrance && actor.x < entrance.x + 104 && Math.abs(y - actor.y) > 64) {
+      return { x: entrance.x + entrance.width + 28, y };
+    }
+  }
+  return { x, y };
+}
+
+function drawScenarioGuide(scenario, actor) {
+  if (!scenario || !actor.hp || scenario.phase === "complete") return;
+  const goal = scenarioDestination(scenario, actor);
+  if (scenario.phase === "explore") {
+    const x = Math.max(camera.x + 18, Math.min(camera.x + W - 18, goal.x));
+    const y = Math.max(camera.y + 22, Math.min(camera.y + H - 30, goal.y));
+    const angle = Math.atan2(goal.y - actor.y, goal.x - actor.x);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-7, -7);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-7, 7);
+    ctx.closePath();
+    ctx.strokeStyle = "#463627";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#ffdc84";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const { width, height } = terrain.minimap;
+  const left = camera.x + W - width - 8;
+  const top = camera.y + H - height - 8;
+  const mx = x => left + 1 + Math.round(x * (width - 2) / terrain.width);
+  const my = y => top + 1 + Math.round(y * (height - 2) / terrain.height);
+  ctx.drawImage(terrain.minimap, left, top);
+  for (const gate of arenaObstacles) {
+    if (gate.gate) fill(ctx, gate.gate > scenario.stage ? "#b76b5c" : "#83ac85", mx(gate.x), my(gate.y), 2, 4);
+  }
+  const [objectiveX, objectiveY] = scenario.objective;
+  fill(ctx, "#ffe18b", mx(objectiveX) - 1, my(objectiveY) - 1, 3, 3);
+  fill(ctx, "#edffff", mx(actor.x) - 1, my(actor.y) - 1, 3, 3);
+}
+
+function loadScenarioMonsters(theme) {
+  return Promise.all(Object.values(scenarioMonsters).filter(unit => !unit.theme || unit.theme === theme).map(loadMonsterSprite));
+}
+
+function loadMonsterSprite(monster) {
+  if (monster.loading) return monster.loading;
+  const image = new Image();
+  monster.image = image;
+  image.src = "assets/scenario/" + monster.file;
+  return monster.loading = image.decode().then(() => true, () => false);
+}
+
+function drawMonster(actor, x, y) {
+  const monster = actor.monster;
+  const image = monster?.image;
+  if (!image?.naturalWidth) return false;
+  if (actor.motion === ACTION.ENEMY_BURROW && actor.pose >= 1 && actor.pose < 4) {
+    fill(ctx, "#47342c", x - 13, y - 4, 26, 7);
+    fill(ctx, "#ab7959", x - 9 + actor.pose * 3, y - 6, 13, 4);
+    return true;
+  }
+  const direction = spriteDirection(actor.direction);
+  const row = ["south", "west", "east", "north"].indexOf(direction);
+  const pose = actor.motion === ACTION.IDLE ? 0 : actor.pose % 4;
+  ctx.save();
+  ctx.translate(x, y);
+  if (actor.motion === ACTION.DOWN) {
+    ctx.rotate(-Math.min(1, (actor.sequence?.elapsed ?? 120) / 180) * 1.2);
+    ctx.globalAlpha *= .76;
+  }
+  const scale = monster.scale ?? 1;
+  ctx.drawImage(image, pose * 64, row * 64, 64, 64, -32 * scale, -62 * scale, 64 * scale, 64 * scale);
+  if (monster.shielded && actor.hp && [ACTION.IDLE, ACTION.WALK].includes(actor.motion)) {
+    const [dx, dy] = vectors[actor.direction];
+    const angle = Math.atan2(dy, dx);
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 24, 13, 0, angle - .83, angle + .83);
+    ctx.strokeStyle = "#aaffdfaa";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  ctx.restore();
+  return true;
+}
