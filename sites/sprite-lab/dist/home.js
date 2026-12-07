@@ -104,3 +104,32 @@ spriteAccount.channel?.addEventListener("message", checkHomeAccount);
 window.addEventListener("pageshow", event => { if (event.persisted) checkHomeAccount(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkHomeAccount(); });
 checkHomeAccount();
+
+const gameplayVideo = document.querySelector("#gameplay-video");
+if (gameplayVideo) {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const connection = navigator.connection;
+  const allowAutoplay = () => !reducedMotion.matches && !connection?.saveData;
+  const playHighlight = () => gameplayVideo.play().catch(() => {
+    // The poster and native controls remain available when autoplay is blocked.
+  });
+  function updateVideoPreference() {
+    gameplayVideo.autoplay = allowAutoplay();
+    gameplayVideo.preload = allowAutoplay() ? "metadata" : "none";
+    if (allowAutoplay() && !document.hidden) playHighlight();
+    else gameplayVideo.pause();
+  }
+  let resumeWhenVisible = false;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      resumeWhenVisible = !gameplayVideo.paused;
+      gameplayVideo.pause();
+    } else if (resumeWhenVisible && allowAutoplay()) {
+      resumeWhenVisible = false;
+      playHighlight();
+    }
+  });
+  reducedMotion.addEventListener("change", updateVideoPreference);
+  connection?.addEventListener("change", updateVideoPreference);
+  updateVideoPreference();
+}
