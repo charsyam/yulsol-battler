@@ -255,6 +255,7 @@ function setupAccountForm(form) {
     }
     setControls(loginButtons, false);
   });
+  setMode(new URLSearchParams(location.search).get("mode") === "register" ? "register" : "login");
   spriteAccount.session().then(account => {
     if (account) location.replace(destination);
     else setControls(loginButtons, false);

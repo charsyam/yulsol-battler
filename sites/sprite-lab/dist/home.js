@@ -1,0 +1,106 @@
+const homeClasses = {
+  swordsman: { name: "검사", style: "근접 돌파 · 연속 공격", title: "검 끝으로 여는 길.", description: "적진으로 뛰어들어 연속 공격을 이어가세요. 검을 치켜들며 솟아오르는 승룡참과 휠윈드로 전장의 흐름을 바꿉니다.", skills: ["승룡참", "휠윈드"] },
+  mage: { name: "마법사", style: "원거리 마법 · 전장 제어", title: "별빛을 모아, 한 번에.", description: "거리를 두고 마법 투사체를 날려 적을 견제하세요. 중력 우물로 적을 한곳에 끌어모아 동료의 공격 기회를 만듭니다.", skills: ["마법 투사체", "중력 우물"] },
+  monk: { name: "몽크", style: "근접 격투 · 범위 타격", title: "주먹에 담은 천둥.", description: "물러서지 않는 근접 격투로 적의 틈을 파고드세요. 천둥 강타로 주변의 적들을 한꺼번에 타격하고 전장을 뒤흔듭니다.", skills: ["공중 연속 공격", "천둥 강타"] },
+  saint: { name: "성자", style: "마법 공격 · 파티 회복", title: "함께 싸우는 빛.", description: "전투와 회복을 함께 책임지는 동료가 되어주세요. 성역을 펼쳐 같은 방의 아군을 회복시키고, 원정을 끝까지 이어갑니다.", skills: ["마법 공격", "성역"] },
+};
+const homeAdventures = {
+  eclipse: { name: "황혼의 성소", stages: 5, story: "마지막 등불이 꺼진 밤, 오래된 성소의 종이 울렸습니다. 침묵한 예배당과 깨진 거울 회랑을 지나, 봉인을 지키던 수호자가 왜 검을 들었는지 밝혀내세요.", route: "꺼진 등불길 · 갈라진 예배당 · 거울 회랑 · 봉인의 제단 · 황혼의 성소" },
+  ruins: { name: "잠든 유적", stages: 7, story: "숲 아래에서 오래된 마력이 다시 흐르기 시작했습니다. 가시숲과 포자 습지를 넘어 일곱 구역을 돌파하세요. 마지막 봉인 뒤에서 유적 수호자가 기다립니다.", route: "가시숲 · 포자 습지 · 빈굴 협곡 · 수정 회랑 · 철벽 광장 · 봉인 계단 · 수호자의 방" },
+  marsh: { name: "안개의 수렁", stages: 5, story: "나루의 불빛이 하나둘 물속으로 사라집니다. 물안개를 헤치고 뒤엉킨 뿌리길을 지나, 가라앉은 제단으로 향하세요. 수렁의 심장에서 거신이 깨어납니다.", route: "갈대 나루 · 물안개 둔덕 · 뒤엉킨 뿌리길 · 가라앉은 제단 · 수렁의 심장" },
+  glacier: { name: "서리의 성채", stages: 5, story: "바람마저 얼어붙은 성채에 푸른 균열이 번집니다. 얼음 낭떠러지와 서리 성문을 넘어 빙결 왕좌로 향하세요. 겨울을 지키는 빙하 파수왕과의 전투가 시작됩니다.", route: "설원 초소 · 얼음 낭떠러지 · 푸른 균열 · 서리 성문 · 빙결 왕좌" },
+};
+let homeAccount = null;
+let selectedAdventure = "eclipse";
+function updateHomeEntry() {
+  for (const element of document.querySelectorAll("[data-guest]")) element.hidden = Boolean(homeAccount);
+  for (const element of document.querySelectorAll("[data-member]")) element.hidden = !homeAccount;
+  for (const link of document.querySelectorAll("[data-entry]")) {
+    link.textContent = homeAccount ? "로비 입장하기" : "모험 시작하기";
+    link.href = homeAccount ? "/lobby" : "/login?mode=register&next=%2F";
+  }
+  const next = "/lobby?scenario=" + selectedAdventure;
+  document.querySelector("#adventure-entry").href = homeAccount ? next : "/login?next=" + encodeURIComponent(next);
+}
+async function checkHomeAccount() {
+  try {
+    homeAccount = await spriteAccount.session();
+    document.querySelector("#home-session").textContent = homeAccount
+      ? homeAccount.displayName + "님, 다시 오신 걸 환영합니다."
+      : "설치 없이, 브라우저에서 바로 플레이";
+    updateHomeEntry();
+  } catch {
+    document.querySelector("#home-session").textContent = "로그인 상태를 확인하지 못했습니다. 로그인 페이지에서 다시 확인해 주세요.";
+  }
+}
+function setupHomeTabs(selector, update) {
+  const tabs = [...document.querySelectorAll(selector)];
+  function select(tab) {
+    for (const item of tabs) {
+      item.setAttribute("aria-selected", String(item === tab));
+      item.tabIndex = item === tab ? 0 : -1;
+    }
+    update(tab);
+  }
+  for (const [index, tab] of tabs.entries()) {
+    tab.addEventListener("click", () => select(tab));
+    tab.addEventListener("keydown", event => {
+      let next;
+      if (["ArrowRight", "ArrowDown"].includes(event.key)) next = tabs[(index + 1) % tabs.length];
+      else if (["ArrowLeft", "ArrowUp"].includes(event.key)) next = tabs[(index + tabs.length - 1) % tabs.length];
+      else if (event.key === "Home") next = tabs[0];
+      else if (event.key === "End") next = tabs.at(-1);
+      if (!next) return;
+      event.preventDefault();
+      select(next);
+      next.focus();
+    });
+  }
+}
+setupHomeTabs("[data-class]", tab => {
+  const role = tab.dataset.class;
+  const data = homeClasses[role];
+  document.querySelector("#class-panel").setAttribute("aria-labelledby", tab.id);
+  const image = document.querySelector("#class-image");
+  image.src = "/assets/refined/" + role + "/south/master.png";
+  image.alt = data.name + " 캐릭터";
+  document.querySelector("#class-style").textContent = data.style;
+  document.querySelector("#class-title").textContent = data.title;
+  document.querySelector("#class-description").textContent = data.description;
+  document.querySelector("#class-skills").replaceChildren(...data.skills.map(skill => {
+    const tag = document.createElement("span"); tag.textContent = skill; return tag;
+  }));
+});
+setupHomeTabs("[data-adventure]", tab => {
+  selectedAdventure = tab.dataset.adventure;
+  const data = homeAdventures[selectedAdventure];
+  document.querySelector("#adventure-panel").setAttribute("aria-labelledby", tab.id);
+  document.querySelector("#adventure-title").textContent = data.name;
+  document.querySelector("#adventure-meta").textContent = data.stages + "개 구역 · 협동 원정";
+  document.querySelector("#adventure-story").textContent = data.story;
+  document.querySelector("#adventure-route").textContent = data.route;
+  const image = document.querySelector("#adventure-image");
+  image.src = "/assets/home/" + selectedAdventure + ".webp";
+  image.alt = data.name + " 실제 플레이 화면";
+  updateHomeEntry();
+});
+const shotDialog = document.querySelector("#shot-dialog");
+let openedShot;
+for (const button of document.querySelectorAll("[data-shot]")) button.addEventListener("click", () => {
+  openedShot = button;
+  const image = document.querySelector("#expanded-shot");
+  image.src = button.dataset.shot;
+  image.alt = button.dataset.caption;
+  document.querySelector("#shot-caption").textContent = button.dataset.caption;
+  shotDialog.showModal();
+});
+document.querySelector("#close-shot").addEventListener("click", () => shotDialog.close());
+shotDialog.addEventListener("click", event => { if (event.target === shotDialog) {
+  const box = shotDialog.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) shotDialog.close();
+} });
+shotDialog.addEventListener("close", () => openedShot?.focus());
+spriteAccount.channel?.addEventListener("message", checkHomeAccount);
+window.addEventListener("pageshow", event => { if (event.persisted) checkHomeAccount(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkHomeAccount(); });
+checkHomeAccount();

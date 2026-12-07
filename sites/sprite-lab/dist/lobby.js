@@ -2,6 +2,7 @@ const roomModeLabels = Object.freeze({ survival: "생존전", scenario: "시나�
 const scenarioDescriptions = Object.freeze({
   ruins: "일곱 구역을 돌파해 유적 수호자를 쓰러뜨리세요.",
   marsh: "갈대 나루에서 가라앉은 제단까지 다섯 구역을 지나 수렁 거신을 쓰러뜨리세요.",
+  eclipse: "꺼진 등불길에서 황혼의 성소까지 다섯 구역을 지나 봉인을 지키는 유적 수호자에게 도전하세요.",
   glacier: "설원 초소에서 빙결 왕좌까지 다섯 구역을 지나 빙하 파수왕을 쓰러뜨리세요.",
 });
 
@@ -20,7 +21,13 @@ class RoomLobby {
     this.scenarioButton = document.querySelector("#start-scenario");
     this.scenarioSelect = document.querySelector("#scenario-select");
     this.scenarioDescription = document.querySelector("#scenario-description");
-    this.invited = new URLSearchParams(location.search).get("room");
+    const query = new URLSearchParams(location.search);
+    this.invited = query.get("room");
+    const requested = query.get("scenario");
+    if (this.scenarioSelect && Object.hasOwn(scenarioDescriptions, requested)) {
+      this.scenarioSelect.value = requested;
+      this.scenarioDescription.textContent = scenarioDescriptions[requested];
+    }
   }
 
   async start() {

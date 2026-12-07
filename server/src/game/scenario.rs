@@ -18,6 +18,7 @@ pub enum ScenarioId {
     Ruins = 0,
     Marsh = 1,
     Glacier = 2,
+    Eclipse = 3,
 }
 
 impl ScenarioId {
@@ -25,6 +26,7 @@ impl ScenarioId {
         match id {
             1 => Self::Marsh,
             2 => Self::Glacier,
+            3 => Self::Eclipse,
             _ => Self::Ruins,
         }
     }
@@ -34,6 +36,7 @@ impl ScenarioId {
             Self::Ruins => "잠든 유적",
             Self::Marsh => "안개의 수렁",
             Self::Glacier => "서리의 성채",
+            Self::Eclipse => "황혼의 성소",
         }
     }
 
@@ -42,6 +45,7 @@ impl ScenarioId {
             Self::Ruins => &STAGES,
             Self::Marsh => &MARSH_STAGES,
             Self::Glacier => &GLACIER_STAGES,
+            Self::Eclipse => &ECLIPSE_STAGES,
         }
     }
 }
@@ -220,6 +224,51 @@ const GLACIER_STAGES: [Stage; 5] = [
         center: (4390., 510.),
         exit: None,
         monsters: &[RimeWolf, GlacierWarden, IceMantis, ShardWisp],
+    },
+];
+
+const ECLIPSE_STAGES: [Stage; 5] = [
+    Stage {
+        name: "꺼진 등불길",
+        checkpoint: (118., 890.),
+        center: (410., 860.),
+        exit: Some((820., [620., 1110.])),
+        monsters: &[Briarling, BogLantern, FenStalker, Briarling],
+    },
+    Stage {
+        name: "갈라진 예배당",
+        checkpoint: (888., 620.),
+        center: (1230., 590.),
+        exit: Some((1640., [470., 1020.])),
+        monsters: &[IronBulwark, SporeWeaver, BogLantern, FenStalker],
+    },
+    Stage {
+        name: "거울 회랑",
+        checkpoint: (1708., 470.),
+        center: (2040., 980.),
+        exit: Some((2460., [810., 1390.])),
+        monsters: &[ShardWisp, IceMantis, ShardWisp, TunnelMaw, RimeWolf],
+    },
+    Stage {
+        name: "봉인의 제단",
+        checkpoint: (2528., 1390.),
+        center: (2980., 1320.),
+        exit: Some((3560., [880., 1390.])),
+        monsters: &[
+            IronBulwark,
+            ShardWisp,
+            IceMantis,
+            SporeWeaver,
+            IronBulwark,
+            BogLantern,
+        ],
+    },
+    Stage {
+        name: "황혼의 성소",
+        checkpoint: (3628., 880.),
+        center: (4390., 850.),
+        exit: None,
+        monsters: &[IronBulwark, RuinGuardian, ShardWisp, BogLantern, IceMantis],
     },
 ];
 

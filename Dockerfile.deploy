@@ -1,0 +1,16 @@
+FROM rust:1.95.0-bookworm AS build
+WORKDIR /src
+COPY server/ server/
+RUN cargo build --release --locked --manifest-path server/Cargo.toml
+
+FROM debian:bookworm-slim
+LABEL org.opencontainers.image.revision="3980d65fd8516534faa1d329db84391cd6804654"
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /src/server/target/release/sprite-lab-server /usr/local/bin/yulsol-battler
+COPY sites/sprite-lab/dist/ /srv/yulsol-battler/
+ENV SPRITE_STATIC_DIR=/srv/yulsol-battler \
+    SPRITE_BIND=0.0.0.0:8001 \
+    SPRITE_LEGACY_BIND=0.0.0.0:8000
+USER 10001:10001
+EXPOSE 8000 8001
+ENTRYPOINT ["/usr/local/bin/yulsol-battler"]

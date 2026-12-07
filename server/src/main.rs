@@ -359,6 +359,10 @@ async fn play_page(
     }
 }
 
+async fn home_page() -> Response {
+    uncached(Html(include_str!("../templates/home.html")))
+}
+
 async fn lobby_page(
     State(app): State<App>,
     OriginalUri(uri): OriginalUri,
@@ -504,7 +508,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     };
     let routes = Router::new()
         .route("/health", get(health))
-        .route("/", get(lobby_page))
+        .route("/", get(home_page))
         .route("/online", get(lobby_page))
         .route("/lobby", get(lobby_page))
         .route("/admin", get(admin::page))

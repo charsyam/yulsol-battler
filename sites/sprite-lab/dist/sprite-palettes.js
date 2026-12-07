@@ -74,8 +74,8 @@ class SpritePalettes {
   layers(image, role) {
     if (this.layerCache.has(image)) return this.layerCache.get(image);
     const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(image, 0, 0);
     const source = ctx.getImageData(0, 0, canvas.width, canvas.height);

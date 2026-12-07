@@ -1,0 +1,82 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const dist = path.join(__dirname, '../sites/sprite-lab/dist');
+const manifest = JSON.parse(fs.readFileSync(path.join(dist, 'assets/refined/play-manifest.json')));
+for (const character of Object.values(manifest.classes)) {
+  for (const facing of Object.values(character.directions)) {
+    for (const action of Object.values(facing.actions)) {
+      action.frames = action.frames.map(frame => ({ ...frame, boxes: manifest.boxPresets[frame.boxes] }));
+    }
+  }
+}
+const context = vm.createContext({ assert, manifest });
+for (const name of ['action-ids', 'combat-pacing', 'attack-combos', 'combat-actions', 'online-motion']) {
+  vm.runInContext(fs.readFileSync(path.join(dist, name + '.js'), 'utf8'), context, { filename: name + '.js' });
+}
+vm.runInContext(`
+const kit = { ...manifest, dash: { speedMultiplier: 3.15 } };
+const vectors = { east: [1,0], west: [-1,0], north: [0,-1], south: [0,1] };
+const field = { left: 0, right: 1000, top: 0, bottom: 1000 };
+let obstacles = [];
+function overlaps(a,b) { return a.x < b.x+b.width && a.x+a.width > b.x && a.y < b.y+b.height && a.y+a.height > b.y; }
+function clipFor(state) {
+  return characterCombat[state.role].clip(kit.classes[state.role].directions[state.direction].actions,
+    state.motion, state.direction, state.role);
+}
+for (const direction of Object.keys(vectors)) {
+  for (const role of Object.keys(characterCombat)) {
+    const actions = kit.classes[role].directions[direction].actions;
+    const clip = characterCombat[role].clip(actions, ACTION.ULTIMATE, direction, role);
+    if (role === 'swordsman') {
+      assert.equal(clip.frames.reduce((sum,f) => sum+f.ms, 0), 630);
+      assert.equal(clip.frames.filter(f => f.boxes.hitbox).length, 2);
+      assert.equal(clip.comboFx.style, 'rising');
+      assert.equal(clip.risingJumpSheet, actions[ACTION.JUMP].sheet);
+    } else assert.equal(clip, actions[ACTION.ULTIMATE]);
+  }
+}
+const prediction = new OnlinePrediction();
+function state(role = 'swordsman') {
+  return { role, hp: 200, x: 200, y: 200, direction: 'east', motion: ACTION.IDLE,
+    motionMs: 0, ultimateMs: 0, rollMs: 0, superMs: 0, launchCooldownMs: 0,
+    growthMs: 0, surgeMs: 0, speed: 74, impulse: [0,0], jumpMs: null,
+    mana: { canUltimate: true } };
+}
+const actor = state();
+prediction.action(actor, ACTION.ULTIMATE, 'east');
+prediction.advance(actor, 'west', 320);
+assert(actor.x > 245 && actor.x < 265);
+assert.equal(actor.direction, 'east');
+assert.equal(actor.motion, ACTION.ULTIMATE);
+prediction.advance(actor, null, 500);
+assert.equal(actor.motion, ACTION.IDLE);
+assert(actor.ultimateMs > 0);
+for (const role of ['mage', 'monk', 'saint']) {
+  const other = state(role);
+  prediction.action(other, ACTION.ULTIMATE, 'east');
+  prediction.advance(other, null, 320);
+  assert.equal(other.x, 200);
+}
+obstacles = [{ x: 240, y: 100, width: 10, height: 200 }];
+const blocked = state();
+prediction.action(blocked, ACTION.ULTIMATE, 'east');
+prediction.advance(blocked, null, 320);
+assert(blocked.x <= 232);
+assert.equal(blocked.motion, ACTION.ULTIMATE);
+const uppercut = state();
+prediction.action(uppercut, ACTION.ULTIMATE, 'east');
+prediction.advance(uppercut, null, 400);
+const apexX = uppercut.x;
+prediction.advance(uppercut, null, 100);
+assert.equal(uppercut.x, apexX, 'forward travel must finish before the airborne hold');
+assert.equal(risingSlashElevation(240), 32);
+assert.equal(risingSlashElevation(360), 32);
+assert.equal(risingSlashElevation(630), 0);
+const behavior = characterCombat.swordsman.action(ACTION.ULTIMATE);
+assert.equal(behavior.knockbackForHit(0), 52);
+assert.equal(behavior.knockbackForHit(8), 52);
+assert.equal(behavior.variant.lift.peak, 22);
+`, context);
+console.log('Rising slash: clips, prediction, facing, recovery, cooldown, wall collision and other roles passed.');

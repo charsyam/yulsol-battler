@@ -110,6 +110,7 @@ enum TerrainTheme {
     Ruins,
     Marsh,
     Glacier,
+    Eclipse,
 }
 
 #[derive(Clone, Serialize)]
@@ -346,6 +347,7 @@ impl ArenaLayout {
             ScenarioId::Ruins => (51931, TerrainTheme::Ruins),
             ScenarioId::Marsh => (63457, TerrainTheme::Marsh),
             ScenarioId::Glacier => (78319, TerrainTheme::Glacier),
+            ScenarioId::Eclipse => (91373, TerrainTheme::Eclipse),
         };
 
         Self {
@@ -401,6 +403,7 @@ fn scenario_grove(id: ScenarioId, region: usize) -> bool {
         ScenarioId::Ruins => matches!(region, 0 | 1 | 5),
         ScenarioId::Marsh => region != 3,
         ScenarioId::Glacier => false,
+        ScenarioId::Eclipse => region == 0,
     }
 }
 
@@ -642,14 +645,15 @@ impl Grid {
 }
 
 // Scenario geometry is authored once. Rooms at the same checkpoint share its navigation grid.
-static SCENARIO_GRIDS: [[OnceLock<Arc<Grid>>; scenario::STAGES.len()]; 3] =
-    [const { [const { OnceLock::new() }; scenario::STAGES.len()] }; 3];
+static SCENARIO_GRIDS: [[OnceLock<Arc<Grid>>; scenario::STAGES.len()]; 4] =
+    [const { [const { OnceLock::new() }; scenario::STAGES.len()] }; 4];
 
 fn route_grid(layout: &ArenaLayout) -> Arc<Grid> {
     if layout.width == scenario::WIDTH {
         let id = match layout.terrain.theme {
             TerrainTheme::Marsh => ScenarioId::Marsh,
             TerrainTheme::Glacier => ScenarioId::Glacier,
+            TerrainTheme::Eclipse => ScenarioId::Eclipse,
             _ => ScenarioId::Ruins,
         };
         return Arc::clone(
@@ -813,7 +817,12 @@ mod tests {
 
     #[test]
     fn scenario_wilds_block_shortcuts_and_leave_both_routes_open() {
-        for scenario in [ScenarioId::Ruins, ScenarioId::Marsh, ScenarioId::Glacier] {
+        for scenario in [
+            ScenarioId::Ruins,
+            ScenarioId::Marsh,
+            ScenarioId::Glacier,
+            ScenarioId::Eclipse,
+        ] {
             let stages = scenario.stages();
             let mut arena = Arena::new(ArenaLayout::scenario(scenario));
             let area: f32 = arena

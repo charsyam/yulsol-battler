@@ -1,0 +1,9 @@
+**
+!server
+!server/**
+server/target
+!sites
+!sites/sprite-lab
+!sites/sprite-lab/dist
+!sites/sprite-lab/dist/**
+!Dockerfile.deploy

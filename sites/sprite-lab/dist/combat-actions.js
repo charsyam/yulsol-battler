@@ -118,6 +118,79 @@ class JumpAction extends BattleAction {
   }
 }
 
+function risingSlashElevation(time) {
+  time /= risingSlashTimeScale;
+  if (time < 60 || time >= 420) return 0;
+  if (time < 160) {
+    const t = (time - 60) / 100;
+    return 32 * t * (2 - t);
+  }
+  if (time < 260) return 32;
+  const t = (time - 260) / 160;
+  return 32 * (1 - t * t);
+}
+
+class RisingSlashAction extends WindupMeleeAction {
+  constructor() {
+    super(ACTION.ULTIMATE, { cooldown: 2000, variant: risingSlashVariant });
+  }
+
+  clip(actions, direction, role) {
+    const clip = super.clip(actions, direction, role);
+    clip.risingJumpSheet = actions[ACTION.JUMP].sheet;
+    clip.risingFacing = direction;
+    return clip;
+  }
+
+  knockbackForHit() { return 52; }
+
+  step(world, actor, elapsed) {
+    const start = actor.sequence.elapsed / risingSlashTimeScale;
+    const travel = Math.max(0, Math.min(start + elapsed / risingSlashTimeScale, 180) - Math.max(start, 60));
+    if (travel) {
+      world.move(actor, combatPacing.realTime(travel), { rush: true, speedMultiplier: 5.8, throughActors: true, sweep: true });
+    }
+    return true;
+  }
+
+  drawEffect(world, actor, surface) {
+    const time = actor.sequence.elapsed / risingSlashTimeScale;
+    if (time < 60 || time >= 360) return;
+    const facing = actor.sequence.clip.risingFacing;
+    const side = facing === "west" || facing === "north" ? -1 : 1;
+    const rise = risingSlashElevation(actor.sequence.elapsed);
+    const x = Math.round(actor.x + side * 14);
+    const y = Math.round(actor.y - actor.elevation);
+    const top = y - rise - 47;
+    surface.save();
+    surface.globalAlpha = time > 260 ? (360 - time) / 100 : 1;
+    // A narrow rising plume stays vertical in screen space, alongside the raised sword.
+    surface.beginPath();
+    surface.moveTo(x - 8, y - 3);
+    surface.lineTo(x - 4, top + 31);
+    surface.lineTo(x, top);
+    surface.lineTo(x + 5, top + 26);
+    surface.lineTo(x + 7, y - 21);
+    surface.closePath();
+    surface.fillStyle = "#f6a33979";
+    surface.fill();
+    surface.beginPath();
+    surface.moveTo(x - 3, y - 13);
+    surface.lineTo(x, top + 4);
+    surface.lineTo(x + 3, y - 25);
+    surface.closePath();
+    surface.fillStyle = "#fff2b5";
+    surface.fill();
+    surface.fillStyle = "#fffce3";
+    surface.fillRect(x - 1, top + 6, 2, 17);
+    for (let i = 0; i < 5; i += 1) {
+      const lift = ((time - 60) * .25 + i * 13) % 65;
+      surface.fillRect(x + (i % 2 ? -10 : 9), y - 8 - lift, 2, 5);
+    }
+    surface.restore();
+  }
+}
+
 class WhirlwindAction extends WindupMeleeAction {
   constructor() { super(ACTION.WHIRLWIND, { cooldown: 5000 }); }
   step(world, actor, elapsed) {
@@ -433,6 +506,8 @@ class CharacterCombat {
 
   action(id) { return this.overrides.get(id) ?? actionBehaviors.get(id); }
   clip(actions, id, direction, role) {
+    const override = this.overrides.get(id);
+    if (override?.variant) return override.clip(actions, direction, role);
     if (id === ACTION.AIR_ATTACK) return quickAirAttack.clip(actions);
     const derived = id === this.superMove || id === ACTION.LAUNCH || id === ACTION.ROLL || comboSteps.has(id);
     return actions[id] ?? (derived ? this.action(id).clip?.(actions, direction, role) : undefined);
@@ -444,7 +519,7 @@ class CharacterCombat {
 }
 
 class SwordsmanCombat extends CharacterCombat {
-  constructor() { super({ superMove: ACTION.WHIRLWIND }); }
+  constructor() { super({ superMove: ACTION.WHIRLWIND, overrides: [new RisingSlashAction()] }); }
 
   input(button, actor) {
     if (button === ACTION.ATTACK && actor.motion === ACTION.DASH) return ACTION.DASH_ATTACK;

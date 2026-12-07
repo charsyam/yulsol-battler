@@ -139,6 +139,7 @@ class ScenarioTerrain {
   }
 
   palette(x) {
+    if (this.theme === "eclipse") return terrainPalettes.eclipse;
     if (this.theme === "marsh") return terrainPalettes.marsh;
     if (this.theme === "glacier") return terrainPalettes.glacier;
     const region = this.gateColumns.findIndex(gate => x < gate);

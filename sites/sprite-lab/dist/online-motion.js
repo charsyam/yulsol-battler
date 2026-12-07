@@ -236,7 +236,10 @@ class OnlinePrediction {
         state.motion = motion;
       }
       if (heading && (onlineFree(state) || state.motion === ACTION.JUMP)) state.direction = heading;
-      const rush = onlineRush(state.motion);
+      const rising = state.role === "swordsman" && state.motion === ACTION.ULTIMATE
+        && state.motionMs >= combatPacing.realTime(60 * risingSlashTimeScale)
+        && state.motionMs < combatPacing.realTime(180 * risingSlashTimeScale);
+      const rush = onlineRush(state.motion) || rising;
       const rolling = state.motion === ACTION.ROLL && state.motionMs < rollTravelMs;
       const airborne = state.jumpMs !== null;
       const steer = onlineFree(state) || state.motion === ACTION.WHIRLWIND || airborne;
@@ -244,7 +247,7 @@ class OnlinePrediction {
       if (direction) {
         const [dx, dy] = vectors[direction];
         const stride = airborne ? onlineJumpSpeed : 1;
-        const speedMultiplier = rush ? kit.dash.speedMultiplier : rolling ? onlineRollSpeed : stride;
+        const speedMultiplier = rising ? 5.8 / risingSlashTimeScale : rush ? kit.dash.speedMultiplier : rolling ? onlineRollSpeed : stride;
         const distance = state.speed * speedMultiplier * surgeScale * step / 1000;
         advanceOnlinePosition(state, dx * distance, dy * distance, surgeScale > 1);
       }

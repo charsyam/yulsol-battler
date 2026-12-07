@@ -81,6 +81,14 @@ const terrainPalettes = {
   },
 };
 
+terrainPalettes.eclipse = {
+  ...terrainPalettes.ruins,
+  ground: ["#272539", "#2d2a3e", "#302b40", "#292637"],
+  flecks: ["#4f405d", "#7e6279"], edge: "#211f30",
+  stones: ["#6d6278", "#70677b", "#7e7188", "#62586d"],
+  shine: "#a18caa", trim: "#8e7a79", grout: "#4b4157",
+};
+
 function makeTerrain(layout = {}) {
   const { seed: layoutSeed = 0, theme = "garden", width: mapWidth = W, height: mapHeight = H,
     floor = [{ x: 122, y: 52, width: W - 237, height: H - 77 }] } = layout;
@@ -368,7 +376,7 @@ function loadSheet(path) {
 }
 
 function loadClip(clip) {
-  return Promise.all([clip.sheet, clip.fxSheet].filter(Boolean).map(loadSheet)).then(values => values.every(Boolean));
+  return Promise.all([clip.sheet, clip.fxSheet, clip.risingJumpSheet].filter(Boolean).map(loadSheet)).then(values => values.every(Boolean));
 }
 
 function requiredClips(actor, motion, direction) {
@@ -378,7 +386,8 @@ function requiredClips(actor, motion, direction) {
 }
 
 function castReady(clips) {
-  return clips.every(clip => sheets.has(clip.sheet) && (!clip.fxSheet || sheets.has(clip.fxSheet)));
+  return clips.every(clip => sheets.has(clip.sheet) && (!clip.fxSheet || sheets.has(clip.fxSheet))
+    && (!clip.risingJumpSheet || sheets.has(clip.risingJumpSheet)));
 }
 
 function createActor(role, position, maxHP) {
@@ -473,8 +482,70 @@ function drawSheet(path, pose, x, y, actor) {
   ctx.restore();
 }
 
+function risingSlashFrame(clip, pose) {
+  const path = "rising-slash/" + clip.sheet;
+  if (!sheets.has(clip.risingJumpSheet)) {
+    loadSheet(clip.risingJumpSheet);
+    return null;
+  }
+  if (!sheets.has(clip.sheet)) return null;
+  if (!sheets.has(path)) {
+    const { width, height } = kit.canvas;
+    const atlas = document.createElement("canvas");
+    atlas.width = width * clip.frames.length;
+    atlas.height = height;
+    const paint = atlas.getContext("2d");
+    paint.imageSmoothingEnabled = false;
+    for (const [index, frame] of clip.frames.entries()) {
+      if (index !== 1 && index !== 2) {
+        paint.drawImage(sheets.get(clip.sheet), frame.spritePose * width, 0, width, height,
+          index * width, 0, width, height);
+        continue;
+      }
+      // Use the entire airborne silhouette, then pose the sword arm above the head.
+      paint.drawImage(sheets.get(clip.risingJumpSheet), index * width, 0, width, height,
+        index * width, 0, width, height);
+      paint.save();
+      paint.translate(index * width, 0);
+      paint.scale(width / 64, height / 64);
+      if (clip.risingFacing === "west" || clip.risingFacing === "north") {
+        paint.translate(64, 0);
+        paint.scale(-1, 1);
+      }
+      paint.fillStyle = "#30242e";
+      paint.fillRect(38, 33, 7, 5);
+      paint.fillRect(42, 29, 6, 8);
+      paint.fillRect(45, 23, 4, 10);
+      paint.fillStyle = "#9b643e";
+      paint.fillRect(39, 34, 5, 3);
+      paint.fillRect(43, 30, 4, 6);
+      paint.fillStyle = "#d5a46a";
+      paint.fillRect(46, 24, 2, 8);
+      paint.fillRect(45, 22, 4, 5);
+      paint.fillStyle = "#493a40";
+      paint.fillRect(46, 19, 2, 6);
+      paint.fillRect(43, 20, 8, 3);
+      paint.fillStyle = "#e6be65";
+      paint.fillRect(43, 20, 8, 1);
+      paint.fillStyle = "#526579";
+      paint.fillRect(45, 5, 4, 15);
+      paint.fillStyle = "#c8e0eb";
+      paint.fillRect(46, 5, 2, 15);
+      paint.fillStyle = "#f4fcff";
+      paint.fillRect(46, 4, 1, 14);
+      paint.restore();
+    }
+    sheets.set(path, atlas);
+  }
+  return { sheet: path, pose };
+}
+
 function visibleFrame(actor) {
   const clip = clipFor(actor);
+  if (clip.risingJumpSheet) {
+    const airborne = risingSlashFrame(clip, actor.pose);
+    if (airborne) return airborne;
+  }
   if (sheets.has(clip.sheet)) return { sheet: clip.sheet, pose: clip.frames[actor.pose].spritePose ?? actor.pose };
   loadSheet(clip.sheet);
   const resting = clipFor(actor, ACTION.IDLE, actor.direction);
@@ -870,9 +941,13 @@ function drawDamageNumbers() {
 function drawActor(actor) {
   const { sheet, pose } = visibleFrame(actor);
   const x = Math.round(actor.x);
+  const rising = actor.role === "swordsman" && actor.motion === ACTION.ULTIMATE;
+  const risingTime = actor.sequence?.elapsed ?? 0;
+  const rise = rising ? risingSlashElevation(risingTime) : 0;
   const y = Math.round(actor.y);
-  const shadow = Math.round(Math.max(4, 9 - Math.round(actor.elevation / 6)) * (actor.monster?.scale ?? 1));
-  fill(ctx, "#182c2680", x - shadow, y - 1, shadow * 2, actor.elevation > 8 ? 3 : 5);
+  const visualElevation = actor.elevation + rise;
+  const shadow = Math.round(Math.max(4, 9 - Math.round(visualElevation / 6)) * (actor.monster?.scale ?? 1));
+  fill(ctx, "#182c2680", x - shadow, y - 1, shadow * 2, visualElevation > 8 ? 3 : 5);
   const surged = actor.surgeScale > 1 && actor.hp;
   if (surged) {
     ctx.save();
@@ -909,7 +984,17 @@ function drawActor(actor) {
     drawSheet(sheet, pose, 0, 14, actor);
     ctx.restore();
   } else if (!drawMonster(actor, x, y - Math.round(actor.elevation))) {
-    drawSheet(sheet, pose, x, y - Math.round(actor.elevation), actor);
+    if (rising && (actor.pose === 1 || actor.pose === 2)) {
+      const [dx, dy] = vectors[actor.direction];
+      for (const [distance, alpha] of [[12, .13], [6, .27]]) {
+        ctx.globalAlpha = alpha;
+        const advancing = risingTime < 180 * risingSlashTimeScale;
+        drawSheet(sheet, pose, x - (advancing ? dx * distance : 0),
+          y - (advancing ? dy * distance : -distance) - Math.round(visualElevation), actor);
+      }
+      ctx.globalAlpha = 1;
+    }
+    drawSheet(sheet, pose, x, y - Math.round(visualElevation), actor);
   }
   ctx.globalAlpha = 1;
   if (surged || invulnerable(actor)) {
@@ -1451,7 +1536,8 @@ function meleeHits(actor) {
   for (const { victim, impact } of sequence.behavior.orderHits(actionWorld, actor, hits)) {
     sequence.hit.add(victim);
     const knockback = sequence.behavior.knockbackForHit(sequence.landedHits);
-    if (damage(actor, victim, actor.motion, impact, undefined, knockback)) sequence.landedHits += 1;
+    if (damage(actor, victim, actor.motion, impact,
+      actor.role === "swordsman" && actor.motion === ACTION.ULTIMATE ? vectors[actor.direction] : undefined, knockback)) sequence.landedHits += 1;
   }
   if (actor !== player) return;
   for (const target of targets) {
@@ -1664,14 +1750,14 @@ function endSequence(actor, interrupted = false) {
   if (actor === player) refreshAttackButtons();
 }
 
-function moveAction(actor, elapsed, { rush = false, throughActors = false, steer = false, sweep = false, turn = false }) {
+function moveAction(actor, elapsed, { rush = false, speedMultiplier, throughActors = false, steer = false, sweep = false, turn = false }) {
   const input = steer ? getInput() : null;
   if (turn && input && actor.direction !== input.direction) {
     actor.direction = input.direction;
     actor.sequence.clip = clipFor(actor);
   }
   const [x, y] = input ? [input.x, input.y] : vectors[actor.direction];
-  const distance = combatStats(actor).speed * (rush ? kit.dash.speedMultiplier : 1) * elapsed / 1000;
+  const distance = combatStats(actor).speed * (speedMultiplier ?? (rush ? kit.dash.speedMultiplier : 1)) * elapsed / 1000;
   const stages = sweep ? Math.max(1, Math.ceil(distance / 2)) : 1;
   const travel = distance / stages;
   const body = frameBox(actor, actor.motion, actor.direction, actor.pose, "body");

@@ -1,2 +1,6 @@
 /server/target/
 /.env
+.env.*
+*.env
+*.env.*
+.backups/

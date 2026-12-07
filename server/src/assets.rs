@@ -1,6 +1,6 @@
 use crate::game::{
-    AIR_OPENER_FRAMES, COMBO_FOLLOW_FRAMES, COMBO_FOLLOW_SPEED, Direction, Motion, ROLL_FRAMES,
-    Role,
+    AIR_OPENER_FRAMES, COMBO_FOLLOW_FRAMES, COMBO_FOLLOW_SPEED, Direction, Motion,
+    RISING_SLASH_FRAMES, RISING_SLASH_TIME_SCALE, ROLL_FRAMES, Role,
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, error::Error, fs, path::Path};
@@ -82,9 +82,15 @@ pub struct Mask {
 }
 
 impl Mask {
-    fn combo(vertical: bool, pose: usize) -> Self {
+    fn combo(vertical: bool, rising: bool, pose: usize) -> Self {
         let p = pose as f32;
-        let ([ax, ay], [bx, by], [cx, cy]) = if vertical {
+        let ([ax, ay], [bx, by], [cx, cy]) = if rising {
+            (
+                [16., 58. - p * 2.],
+                [54., 48. - p * 4.],
+                [35., 10. - p * 2.],
+            )
+        } else if vertical {
             ([39. + p * 2., 5.], [41., 29.], [24. - p * 3., 59.])
         } else {
             ([7., 51. - p], [37. + p * 4., 57.], [52. - p * 3., 8.])
@@ -110,9 +116,15 @@ impl Mask {
                     let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).clamp(0., 1.);
                     (x - ax - dx * t).powi(2) + (y - ay - dy * t).powi(2) <= 6.5 * 6.5
                 });
-                let spark = ((12. + p * 4.)..(16. + p * 4.)).contains(&x)
-                    && (45. ..48.).contains(&y)
-                    || ((43. - p * 2.)..(46. - p * 2.)).contains(&x) && (17. ..21.).contains(&y);
+                let spark = if rising {
+                    ((30. + p)..(33. + p)).contains(&x)
+                        && ((19. - p * 3.)..(24. - p * 3.)).contains(&y)
+                        || ((43. - p)..(45. - p)).contains(&x)
+                            && ((31. - p * 5.)..(35. - p * 5.)).contains(&y)
+                } else {
+                    ((12. + p * 4.)..(16. + p * 4.)).contains(&x) && (45. ..48.).contains(&y)
+                        || ((43. - p * 2.)..(46. - p * 2.)).contains(&x) && (17. ..21.).contains(&y)
+                };
                 if stroke || spark {
                     *bits |= 1 << col;
                     left = left.min(col);
@@ -228,7 +240,9 @@ impl Clip {
         base_motion: Motion,
         motion: Motion,
     ) -> Self {
-        let (poses, spread, reach) = if vertical {
+        let (poses, spread, reach) = if motion == Motion::Ultimate {
+            ([2, 4, 5, 7], 1.05, 1.33)
+        } else if vertical {
             ([1, 3, 5, 6], 0.78, 1.42)
         } else {
             ([2, 4, 6, 7], 1.05, 1.33)
@@ -239,6 +253,9 @@ impl Clip {
             (spread, reach)
         };
         let runs = match (motion, base_motion) {
+            (Motion::Ultimate, _) => {
+                RISING_SLASH_FRAMES.map(|ms| f32::from(ms) * 1.15 * RISING_SLASH_TIME_SCALE)
+            }
             (Motion::Launch, _) => [94_f32, 77., 97., 116.].map(|ms| ms * 1.15),
             (_, Motion::Attack) => {
                 let runs = match base.frames.as_slice() {
@@ -301,7 +318,7 @@ impl Clip {
                     hurtbox: image.hurtbox,
                     hitbox: active.then_some(area),
                     sprite: image.sprite.clone(),
-                    effect: active.then(|| Mask::combo(vertical, pose)),
+                    effect: active.then(|| Mask::combo(vertical, motion == Motion::Ultimate, pose)),
                 }
             })
             .collect();
@@ -465,6 +482,18 @@ impl Assets {
                         false,
                     );
                     clips.insert((role, direction, motion), clip);
+                }
+                if role == Role::Swordsman {
+                    let source = &clips[&(role, direction, Motion::Ultimate)];
+                    let rising = Clip::combo(
+                        source,
+                        source,
+                        direction,
+                        false,
+                        Motion::Ultimate,
+                        Motion::Ultimate,
+                    );
+                    clips.insert((role, direction, Motion::Ultimate), rising);
                 }
             }
         }

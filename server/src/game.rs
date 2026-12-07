@@ -68,6 +68,8 @@ pub(crate) const COMBO_FOLLOW_SPEED: f32 = 0.9;
 const AIR_BOLT_FLIGHT: f32 = 18.;
 const COMBO_BOLT_SPEED: f32 = 440.;
 const COMBO_LINK_TICKS: u64 = 3;
+pub(crate) const RISING_SLASH_TIME_SCALE: f32 = 1.5;
+pub(crate) const RISING_SLASH_FRAMES: [u16; 4] = [60, 100, 140, 120];
 const LIFT_MS: f32 = 365. * 1.15;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -898,6 +900,10 @@ impl Actor {
         }
     }
 
+    fn rising_slash(&self) -> bool {
+        self.role == Role::Swordsman && self.motion == Motion::Ultimate
+    }
+
     fn step(
         &mut self,
         assets: &Assets,
@@ -975,7 +981,12 @@ impl Actor {
         {
             self.direction = steer;
         }
-        let walking = if self.motion.rush() {
+        let rising = self.rising_slash()
+            && self.motion_ms >= 60. * 1.15 * RISING_SLASH_TIME_SCALE
+            && self.motion_ms < 180. * 1.15 * RISING_SLASH_TIME_SCALE;
+        let walking = if rising {
+            Some((self.direction, 5.8 / RISING_SLASH_TIME_SCALE))
+        } else if self.motion.rush() {
             Some((self.direction, 3.15))
         } else if self.motion == Motion::Roll && self.motion_ms < ROLL_TRAVEL_MS {
             Some((self.direction, ROLL_SPEED))
@@ -2266,7 +2277,8 @@ impl AttackFrame<'_> {
             *effect = effect.rotated(offset);
         }
         let effects = &effects[..offsets.len()];
-        let dash = actor.motion.dash_strike();
+        let rising = actor.rising_slash();
+        let dash = actor.motion.dash_strike() || rising;
         let (trail_x, trail_y) = (-actor.vx * STEP / 2000., -actor.vy * STEP / 2000.);
         let mut hits: Vec<_> = victims
             .values()
@@ -2295,10 +2307,16 @@ impl AttackFrame<'_> {
                 }
             } else if player {
                 Impact::Technique {
-                    direction: Direction::toward(victim.x - actor.x, victim.y - actor.y),
+                    direction: if rising {
+                        actor.direction
+                    } else {
+                        Direction::toward(victim.x - actor.x, victim.y - actor.y)
+                    },
                     chain: actor.chain(),
-                    lift: actor.motion.lifts(),
-                    shove: if dash {
+                    lift: actor.motion.lifts() || rising,
+                    shove: if rising {
+                        Some(52.)
+                    } else if dash {
                         let distances = if actor.motion.combo_next().is_some() {
                             [12., 8., 4.]
                         } else {
@@ -3093,6 +3111,62 @@ mod tests {
     }
 
     #[test]
+    fn swordsman_rising_slash_advances_and_launches_every_target_once() {
+        let (mut world, id) = training(Role::Swordsman, 216.);
+        world.targets.clear();
+        let mut victims = Vec::new();
+        for x in [238., 253., 270.] {
+            let enemy = world.id();
+            let mut target = Actor::new(enemy, Role::Swordsman, x, 211., 200);
+            target.speed = 0.;
+            target.rest = 10000.;
+            world.enemies.insert(enemy, target);
+            victims.push(enemy);
+        }
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        let mut lifted = BTreeSet::new();
+        let mut hit_counts = [0; 3];
+        for _ in 0..30 {
+            let before: Vec<_> = victims.iter().map(|id| world.enemies[id].hp).collect();
+            world.step(assets());
+            for (index, &victim) in victims.iter().enumerate() {
+                hit_counts[index] += u8::from(world.enemies[&victim].hp < before[index]);
+                if world.enemies[&victim].elevation > 0. {
+                    lifted.insert(victim);
+                }
+            }
+        }
+        assert!((270. ..285.).contains(&world.players[&id].x));
+        assert_eq!(world.players[&id].motion, Motion::Idle);
+        assert_eq!(lifted.len(), victims.len());
+        for (victim, origin) in victims.iter().zip([238., 253., 270.]) {
+            assert!(world.enemies[victim].hp < 200);
+            assert!(world.enemies[victim].x > origin + 35.);
+        }
+        assert_eq!(hit_counts, [1, 1, 1]);
+        assert!(world.players[&id].ultimate_ms > 0);
+        assert!(world.shots.is_empty());
+    }
+
+    #[test]
+    fn other_roles_keep_stationary_ultimate_movement() {
+        for role in [Role::Mage, Role::Monk, Role::Saint] {
+            let (mut world, id) = training(role, 216.);
+            input(
+                &mut world,
+                id,
+                1,
+                Some(Direction::East),
+                Some(Action::Ultimate),
+            );
+            for _ in 0..8 {
+                world.step(assets());
+            }
+            assert_eq!(world.players[&id].x, 216., "{role:?}");
+        }
+    }
+
+    #[test]
     fn launch_elevates_an_enemy_and_preserves_its_cooldown() {
         let (mut world, id) = training(Role::Mage, 216.);
         let enemy = world.id();
@@ -3597,6 +3671,7 @@ mod tests {
             (ScenarioId::Ruins, Encounter::RuinGuardian),
             (ScenarioId::Marsh, Encounter::MireColossus),
             (ScenarioId::Glacier, Encounter::GlacierWarden),
+            (ScenarioId::Eclipse, Encounter::RuinGuardian),
         ] {
             let stages = scenario_id.stages();
             let mut world = World::for_room(RoomMode::Scenario, scenario_id);

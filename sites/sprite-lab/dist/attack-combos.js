@@ -79,12 +79,13 @@ const quickAirAttack = {
 };
 
 class ComboVariant {
-  constructor(style, { poses, spread, reach, lift = null }) {
+  constructor(style, { poses, spread, reach, lift = null, durations = null }) {
     this.style = style;
     this.poses = poses;
     this.spread = spread;
     this.reach = reach;
     this.lift = lift;
+    this.durations = durations;
     this.clips = new WeakMap();
   }
 
@@ -99,7 +100,8 @@ class ComboVariant {
       const peak = authored.reduce((largest, box) => !largest || box.width * box.height > largest.width * largest.height ? box : largest, null);
       const box = baseMotion === ACTION.AIR_ATTACK ? peak : this.hitbox(peak, direction);
       let durations = comboFollowFrames;
-      if (motion === ACTION.LAUNCH) durations = [94, 77, 97, 116];
+      if (this.durations) durations = this.durations;
+      else if (motion === ACTION.LAUNCH) durations = [94, 77, 97, 116];
       else if (baseMotion === ACTION.ATTACK) {
         const average = base.frames.reduce((sum, frame) => sum + frame.ms, 0) / this.poses.length;
         durations = this.poses.map((_, pose) => (base.frames.length === this.poses.length
@@ -151,7 +153,10 @@ function makeComboEffect({ style, role }, { width, height }) {
     ctx.scale(width / 64, height / 64);
     ctx.globalAlpha = pose === 3 ? .46 : 1;
     ctx.beginPath();
-    if (style === "vertical") {
+    if (style === "rising") {
+      ctx.moveTo(16, 58 - pose * 2);
+      ctx.quadraticCurveTo(54, 48 - pose * 4, 35, 10 - pose * 2);
+    } else if (style === "vertical") {
       ctx.moveTo(39 + pose * 2, 5);
       ctx.quadraticCurveTo(41, 29, 24 - pose * 3, 59);
     } else {
@@ -166,9 +171,22 @@ function makeComboEffect({ style, role }, { width, height }) {
     ctx.lineWidth = 6;
     ctx.stroke();
     ctx.fillStyle = core;
-    ctx.fillRect(12 + pose * 4, 45 - pose * 3, 4, 3);
-    ctx.fillRect(43 - pose * 2, 17 - pose * 2, 3, 4);
+    if (style === "rising") {
+      ctx.fillRect(30 + pose, 19 - pose * 3, 3, 5);
+      ctx.fillRect(43 - pose, 31 - pose * 5, 2, 4);
+    } else {
+      ctx.fillRect(12 + pose * 4, 45 - pose * 3, 4, 3);
+      ctx.fillRect(43 - pose * 2, 17 - pose * 2, 3, 4);
+    }
     ctx.restore();
   }
   return atlas;
 }
+
+const risingSlashTimeScale = 1.5;
+
+const risingSlashVariant = new ComboVariant("rising", {
+  poses: [2, 4, 5, 7], spread: 1.05, reach: 1.33,
+  durations: [60, 100, 140, 120].map(ms => ms * risingSlashTimeScale),
+  lift: { duration: 365, peak: 22 },
+});
