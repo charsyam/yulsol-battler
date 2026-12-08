@@ -251,6 +251,9 @@ function paintTarget({ x, y, flash }) {
 }
 
 const profiles = {
+  assassin: {str:6,int:2,luck:10,speed:106,mp:68,armor:1,ward:1,attack:1,ultimate:2,[ACTION.SHADOW_DANCE]:1.3},
+  guardian: {str:5,int:2,luck:3,speed:72,mp:80,armor:5,ward:3,attack:1,ultimate:1.6,[ACTION.AEGIS]:1.2},
+  summoner: {str:2,int:5,luck:5,speed:84,mp:120,armor:1,ward:3,attack:1,ultimate:1,[ACTION.SPIRIT_LEGION]:1.4},
   archer: {str:6,int:2,luck:7,speed:92,mp:80,armor:1,ward:2,attack:1,ultimate:2,[ACTION.ARROW_RAIN]:1.3},
   swordsman: { str: 6, int: 2, luck: 5, speed: 83, mp: 72, armor: 2, ward: 2, attack: 1, ultimate: swordsmanSkillMultipliers[ACTION.ULTIMATE],
     [ACTION.WHIRLWIND]: swordsmanSkillMultipliers[ACTION.WHIRLWIND], [ACTION.DASH_ATTACK]: 1.2, [ACTION.AIR_ATTACK]: 1.25 },
@@ -354,6 +357,9 @@ let upgradeRewards = 0;
 let upgrades = {};
 
 const roleUpgrades = {
+  assassin: ["그림자 수련", "기본 공격 위력 20% 증가", "basic"],
+  guardian: ["방패 수련", "기본 공격 위력 20% 증가", "basic"],
+  summoner: ["마력 수련", "기본 공격 위력 20% 증가", "basic"],
   archer: ["쏟아지는 화살", "화살비 범위 12% 증가", "rain"],
   swordsman: ["회전 가속", "휠윈드 쿨타임 15% 감소", "whirlwind"],
   mage: ["중력 증폭", "중력 우물 흡인력 35% 증가", "pull"],
@@ -1047,6 +1053,7 @@ function drawActor(actor) {
     drawSheet(sheet, pose, x, y - Math.round(visualElevation), actor);
   }
   ctx.globalAlpha = 1;
+  drawClassCompanions(actor,x,y);
   if (actor.protectionMs > 0) {
     ctx.save();
     ctx.beginPath();
@@ -1352,6 +1359,45 @@ function castHeal(actor, amount) {
   healWithEffect(actor, amount);
 }
 
+function castGuard(actor) { actor.guardMs = 3000; }
+
+function advanceSpirits(actor,elapsed) {
+  actor.summonMs = Math.max(0,(actor.summonMs ?? 0)-elapsed);
+  actor.summonPulseMs = Math.max(0,(actor.summonPulseMs ?? 0)-elapsed);
+  actor.summonCooldownMs = Math.max(0,(actor.summonCooldownMs ?? 0)-elapsed);
+  if(!actor.hp || !actor.summonMs) { actor.summonCount=0;actor.summonMs=0;return; }
+  if(actor.summonCooldownMs || result)return;
+  const reachable = v => Math.hypot(v.x-actor.x,v.y-actor.y)<=190 && clearPath(actor,v);
+  const victim=(actor===player?enemies:[player]).filter(v=>v.hp&&v.elevation<15&&reachable(v))
+    .sort((a,b)=>Math.hypot(a.x-actor.x,a.y-actor.y)-Math.hypot(b.x-actor.x,b.y-actor.y))[0];
+  const target=victim??(actor===player?targets.find(reachable):null);
+  if(!target)return;
+  actor.summonTarget=[target.x,target.y];actor.summonPulseMs=250;actor.summonCooldownMs=900;
+  if(!victim){target.flash=165;return;}
+  if(victim.immune>0||invulnerable(victim))return;
+  const power=Math.ceil(combatStats(actor).int*((actor.summonCount??1)+1)/3);
+  const amount=Math.max(1,power-combatStats(victim).ward);
+  applyDamage(actor,victim,{amount,impact:{x:victim.x,y:victim.y-15},knockback:0,fast:true,basic:false});
+}
+
+function drawClassCompanions(actor,x,y) {
+  if(!actor.hp)return;
+  if(actor.guardMs>0){ctx.save();ctx.strokeStyle="#a5dcff";ctx.fillStyle="#6aa5eb30";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(x-17,y-40);ctx.lineTo(x+17,y-40);ctx.lineTo(x+13,y-12);ctx.lineTo(x,y-3);ctx.lineTo(x-13,y-12);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
+  if(!(actor.summonMs>0))return;
+  ctx.save();
+  for(let i=0;i<(actor.summonCount??0);i++){
+    const angle=i*Math.PI*2/Math.max(1,actor.summonCount)-Math.PI/2;
+    const sx=x+Math.cos(angle)*29,sy=y-21+Math.sin(angle)*16;
+    ctx.fillStyle="#3fc3ac";ctx.beginPath();ctx.moveTo(sx-7,sy);ctx.quadraticCurveTo(sx-9,sy-17,sx,sy-16);
+    ctx.quadraticCurveTo(sx+12,sy-16,sx+7,sy);ctx.lineTo(sx+2,sy+5);ctx.lineTo(sx-2,sy+2);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#ecfff2";ctx.fillRect(sx-4,sy-10,3,4);ctx.fillRect(sx+2,sy-10,3,4);
+    if(actor.summonPulseMs>0&&actor.summonTarget){ctx.beginPath();ctx.moveTo(sx,sy-5);ctx.lineTo(actor.summonTarget[0],actor.summonTarget[1]-15);
+      ctx.strokeStyle="#9ffff0";ctx.lineWidth=2;ctx.globalAlpha=actor.summonPulseMs/250;ctx.stroke();ctx.globalAlpha=1;}
+  }
+  ctx.restore();
+}
+
 function healWithEffect(actor, amount) {
   const gained = heal(actor, amount);
   if (gained) damageNumbers.push({ amount: "+" + gained, x: actor.x, y: actor.y - 34, remaining: 510, color: "#aff9b2" });
@@ -1432,7 +1478,7 @@ function finishAttackCast(cast) {
 const encounterPower = { [ACTION.ENEMY_CLEAVE]: 2.3, [ACTION.ENEMY_CHARGE]: 3.4, [ACTION.ENEMY_QUAKE]: 4.2 };
 
 function isMagic(actor, motion) {
-  return actor.role === "mage" || motion === ACTION.ENEMY_QUAKE
+  return actor.role === "mage" || actor.role === "summoner" || motion === ACTION.ENEMY_QUAKE
     || (actor.role === "saint" && (actor === player || actor.onlinePeer || [ACTION.ULTIMATE, ACTION.SANCTUARY].includes(motion)));
 }
 
@@ -1509,6 +1555,7 @@ function damage(attacker, victim, motion, impact, travel, knockback, cast = atta
 }
 
 function applyDamage(attacker, victim, { amount, impact, travel, knockback = 17, cast, heavy, critical, batch = false, fast = false, basic = false }) {
+  if(victim.guardMs>0)amount=Math.ceil(amount/2);
   soundImpact(cast, critical);
   const previousHP = victim.hp;
   victim.hp = Math.max(0, victim.hp - amount);
@@ -1611,9 +1658,9 @@ function spreadContact(effects, hurt, victim) {
 function meleeHits(actor) {
   if (result || !actor.hp) return;
   const effects = attackEffects(actor);
-  if (!effects[0]?.active) return;
   const sequence = actor.sequence;
   const shape = playerStrikeShape(actor);
+  if (shape ? !frameBox(actor,actor.motion,actor.direction,actor.pose,"hitbox") : !effects[0]?.active) return;
   const contact = hurt => shape ? strikeShapeContact(shape, hurt) : null;
   const hits = [];
   for (const victim of actor === player ? enemies : [player]) {
@@ -2102,7 +2149,7 @@ function projectileReach(actor, direction, victim, hurt) {
 }
 
 const actionWorld = {
-  meleeHits, groundHits, pullGroundVictims, castHeal,
+  meleeHits, groundHits, pullGroundVictims, castHeal, castGuard,
   launchProjectile, move: moveAction, meleeReach, projectileReach,
   frameBox, drawAttackEffect, drawAttackHitbox, insideGround, threatLane, laneArea, advanceCharge,
   directionVector: direction => vectors[direction],
@@ -2372,6 +2419,8 @@ function advanceBattle(elapsed) {
     actor.flash = Math.max(0, actor.flash - animationTime);
     actor.immune = Math.max(0, actor.immune - elapsed);
     actor.protectionMs = Math.max(0, (actor.protectionMs ?? 0) - elapsed);
+    actor.guardMs = Math.max(0, (actor.guardMs ?? 0) - elapsed);
+    advanceSpirits(actor,elapsed);
     actor.readyIn -= elapsed;
     actor.recoveryIn = Math.max(0, actor.recoveryIn - elapsed);
     actor.repathIn -= elapsed;

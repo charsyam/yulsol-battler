@@ -102,7 +102,7 @@ async fn upgrade(
         Ok(None) => return uncached((StatusCode::UNAUTHORIZED, "Login required")),
         Err(error) => return error.into_response(),
     };
-    if !matches!(join.layout, Some(2..=11)) {
+    if !matches!(join.layout, Some(2..=12)) {
         return uncached((
             StatusCode::UPGRADE_REQUIRED,
             "Reload the game to use the current client",
@@ -180,7 +180,7 @@ async fn connect(
     if serde_json::from_str::<LobbyInput>(&raw).is_err() {
         return;
     }
-    if client_layout < 11 {
+    if client_layout < 12 {
         send(&mut socket, snapshot(r#"{"type":"update_required"}"#)).await;
         return;
     }

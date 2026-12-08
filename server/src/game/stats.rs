@@ -96,6 +96,39 @@ impl Role {
                 speed: 76.,
                 max_mp: 96,
             },
+            Self::Assassin => &RoleProfile {
+                attributes: Attributes {
+                    strength: 6,
+                    intelligence: 2,
+                    luck: 10,
+                    armor: 1,
+                    ward: 1,
+                },
+                speed: 106.,
+                max_mp: 68,
+            },
+            Self::Guardian => &RoleProfile {
+                attributes: Attributes {
+                    strength: 5,
+                    intelligence: 2,
+                    luck: 3,
+                    armor: 5,
+                    ward: 3,
+                },
+                speed: 72.,
+                max_mp: 80,
+            },
+            Self::Summoner => &RoleProfile {
+                attributes: Attributes {
+                    strength: 2,
+                    intelligence: 5,
+                    luck: 5,
+                    armor: 1,
+                    ward: 3,
+                },
+                speed: 84.,
+                max_mp: 120,
+            },
         }
     }
 
@@ -400,11 +433,18 @@ pub(super) struct AttackDamage {
 }
 
 impl AttackDamage {
+    pub(super) fn spirit(actor: &super::Actor) -> Self {
+        Self {
+            base: (actor.attributes().intelligence * u16::from(actor.summon_count + 1)).div_ceil(3),
+            magical: true,
+            critical_chance: 0.,
+        }
+    }
     pub(super) fn technique(actor: &super::Actor, tick: u64) -> Self {
         let (role, motion) = (actor.role, actor.motion);
         let attributes = actor.attributes();
         let player = actor.stats.is_some();
-        let magical = role == Role::Mage
+        let magical = matches!(role, Role::Mage | Role::Summoner)
             || role == Role::Saint
                 && (player || matches!(motion, Motion::Ultimate | Motion::Sanctuary));
         let power = if magical {
@@ -421,6 +461,8 @@ impl AttackDamage {
             // Rising slash trades burst damage for its advance, lift, and knockback.
             Motion::Ultimate if player && role == Role::Swordsman => (basic * 9 + 2) / 5,
             Motion::Ultimate if player && role == Role::Archer => basic * 2,
+            Motion::Ultimate if player && role == Role::Assassin => basic * 2,
+            Motion::Ultimate if player && role == Role::Guardian => (basic * 8 + 2) / 5,
             Motion::Ultimate => basic * 3,
             Motion::Whirlwind if player && role == Role::Swordsman => (basic * 3 + 1) / 2,
             Motion::Whirlwind => basic + 3,
@@ -431,6 +473,9 @@ impl AttackDamage {
             Motion::ThunderSlam if player => (basic * 13 + 5) / 10,
             Motion::Sanctuary if player => (basic * 9 + 2) / 5,
             Motion::ArrowRain if player => (basic * 13 + 5) / 10,
+            Motion::ShadowDance if player => (basic * 13 + 5) / 10,
+            Motion::Aegis if player => (basic * 6 + 2) / 5,
+            Motion::SpiritLegion if player => (basic * 14 + 5) / 10,
             motion if motion.is_super() => basic + 8,
             _ => basic,
         };

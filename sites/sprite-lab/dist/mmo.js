@@ -649,6 +649,11 @@ class OnlineBattle {
     actor.rollProgress = Math.min(1, view.motionMs / rollTravelMs);
     actor.onlineImmune = view.immune;
     actor.protectionMs = view.protectionMs ?? 0;
+    actor.guardMs = view.guardMs ?? 0;
+    actor.summonMs = view.summonMs ?? 0;
+    actor.summonCount = view.summonCount ?? 0;
+    actor.summonPulseMs = view.summonPulseMs ?? 0;
+    actor.summonTarget = view.summonTarget ?? null;
     const surged = (view.surgeMs ?? ((view.surge?.until ?? 0) - tick)) > 0;
     actor.surgeScale = surged ? this.prediction.surgeMultiplier : 1;
     const clip = clipFor(actor);

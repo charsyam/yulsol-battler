@@ -33,6 +33,10 @@ impl StrikeShape {
             (Role::Monk, Motion::AttackLift) => (56., 45.),
             (Role::Monk, _) if basic => (42., 45.),
             (Role::Saint, _) if basic => (50., 45.),
+            (Role::Assassin, Motion::Ultimate) => (45., 32.),
+            (Role::Guardian, Motion::Ultimate) => (52., 50.),
+            (Role::Assassin, _) if basic => (32., 32.),
+            (Role::Guardian, _) if basic => (42., 45.),
             _ => return None,
         };
         let (dx, dy) = actor.direction.vector();

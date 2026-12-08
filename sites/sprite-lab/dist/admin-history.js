@@ -1,4 +1,4 @@
-const historyRoleNames = { swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자", archer: "궁수" };
+const historyRoleNames = { assassin: "암살자", guardian: "수호기사", summoner: "소환사", swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자", archer: "궁수" };
 const historyModeNames = { survival: "생존전", scenario: "시나리오", pvp: "PvP" };
 const historyScenarioNames = { ruins: "잠든 유적", marsh: "안개의 수렁", glacier: "서리의 성채", eclipse: "황혼의 성소" };
 const historyDateFormat = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Seoul" });

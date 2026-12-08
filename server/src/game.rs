@@ -82,15 +82,21 @@ pub enum Role {
     Monk,
     Saint,
     Archer,
+    Assassin,
+    Guardian,
+    Summoner,
 }
 
 impl Role {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Swordsman,
         Self::Mage,
         Self::Monk,
         Self::Saint,
         Self::Archer,
+        Self::Assassin,
+        Self::Guardian,
+        Self::Summoner,
     ];
     pub fn super_move(self) -> Motion {
         match self {
@@ -99,6 +105,9 @@ impl Role {
             Self::Monk => Motion::ThunderSlam,
             Self::Saint => Motion::Sanctuary,
             Self::Archer => Motion::ArrowRain,
+            Self::Assassin => Motion::ShadowDance,
+            Self::Guardian => Motion::Aegis,
+            Self::Summoner => Motion::SpiritLegion,
         }
     }
 }
@@ -182,6 +191,9 @@ pub enum Motion {
     ThunderSlam,
     Sanctuary,
     ArrowRain,
+    ShadowDance,
+    Aegis,
+    SpiritLegion,
     DashAttack,
     DashVertical,
     DashLift,
@@ -261,7 +273,7 @@ impl Motion {
     }
 
     fn projectile(self, role: Role) -> bool {
-        (role == Role::Mage
+        (matches!(role, Role::Mage | Role::Summoner)
             && (matches!(self, Self::Attack | Self::AttackVertical | Self::AttackLift)
                 || self.air_strike()))
             || (role == Role::Archer && (self.basic_attack() || self == Self::Launch))
@@ -279,94 +291,152 @@ impl Motion {
                 | Self::ThunderSlam
                 | Self::Sanctuary
                 | Self::ArrowRain
+                | Self::ShadowDance
+                | Self::Aegis
+                | Self::SpiritLegion
         )
     }
 
     pub fn ground_super(self) -> Option<GroundSuper> {
         // Source sprite poses and timing match the three GroundSuperAction implementations.
-        let (rx, ry, strike, fade, frames) = match self {
-            Self::GravityWell => (
-                57.6,
-                38.4,
-                6,
-                8,
-                &[
-                    (0, 60),
-                    (1, 65),
-                    (2, 80),
-                    (3, 80),
-                    (4, 85),
-                    (4, 85),
-                    (5, 70),
-                    (5, 65),
-                    (6, 65),
-                    (6, 65),
-                    (7, 75),
-                    (0, 90),
-                ],
-            ),
-            Self::ThunderSlam => (
-                57.6,
-                38.4,
-                4,
-                10,
-                &[
-                    (0, 75),
-                    (1, 80),
-                    (2, 85),
-                    (3, 90),
-                    (5, 70),
-                    (5, 70),
-                    (5, 85),
-                    (6, 85),
-                    (6, 100),
-                    (6, 100),
-                    (7, 120),
-                    (0, 160),
-                ],
-            ),
-            Self::ArrowRain => (
-                90.,
-                55.,
-                4,
-                9,
-                &[
-                    (0, 75),
-                    (1, 80),
-                    (2, 85),
-                    (3, 90),
-                    (4, 85),
-                    (5, 85),
-                    (5, 85),
-                    (6, 85),
-                    (6, 85),
-                    (7, 85),
-                    (7, 90),
-                    (0, 100),
-                ],
-            ),
-            Self::Sanctuary => (
-                56.,
-                40.,
-                4,
-                7,
-                &[
-                    (0, 75),
-                    (1, 80),
-                    (2, 80),
-                    (3, 85),
-                    (4, 80),
-                    (5, 70),
-                    (5, 65),
-                    (6, 65),
-                    (6, 65),
-                    (7, 75),
-                    (7, 80),
-                    (0, 90),
-                ],
-            ),
-            _ => return None,
-        };
+        let (rx, ry, strike, fade, frames): (f32, f32, usize, usize, &'static [(usize, u16)]) =
+            match self {
+                Self::ShadowDance => (
+                    62.,
+                    42.,
+                    3,
+                    8,
+                    &[
+                        (0, 55),
+                        (1, 55),
+                        (2, 60),
+                        (4, 65),
+                        (5, 65),
+                        (6, 65),
+                        (4, 65),
+                        (6, 65),
+                        (7, 80),
+                        (0, 100),
+                    ][..],
+                ),
+                Self::Aegis => (
+                    72.,
+                    48.,
+                    4,
+                    7,
+                    &[
+                        (0, 75),
+                        (1, 80),
+                        (2, 80),
+                        (3, 85),
+                        (4, 80),
+                        (5, 80),
+                        (6, 80),
+                        (7, 85),
+                        (7, 90),
+                        (0, 100),
+                    ][..],
+                ),
+                Self::SpiritLegion => (
+                    48.,
+                    32.,
+                    4,
+                    6,
+                    &[
+                        (0, 75),
+                        (1, 80),
+                        (2, 80),
+                        (3, 85),
+                        (4, 80),
+                        (5, 85),
+                        (6, 85),
+                        (7, 85),
+                        (7, 90),
+                        (0, 100),
+                    ][..],
+                ),
+                Self::GravityWell => (
+                    57.6,
+                    38.4,
+                    6,
+                    8,
+                    &[
+                        (0, 60),
+                        (1, 65),
+                        (2, 80),
+                        (3, 80),
+                        (4, 85),
+                        (4, 85),
+                        (5, 70),
+                        (5, 65),
+                        (6, 65),
+                        (6, 65),
+                        (7, 75),
+                        (0, 90),
+                    ],
+                ),
+                Self::ThunderSlam => (
+                    57.6,
+                    38.4,
+                    4,
+                    10,
+                    &[
+                        (0, 75),
+                        (1, 80),
+                        (2, 85),
+                        (3, 90),
+                        (5, 70),
+                        (5, 70),
+                        (5, 85),
+                        (6, 85),
+                        (6, 100),
+                        (6, 100),
+                        (7, 120),
+                        (0, 160),
+                    ],
+                ),
+                Self::ArrowRain => (
+                    90.,
+                    55.,
+                    4,
+                    9,
+                    &[
+                        (0, 75),
+                        (1, 80),
+                        (2, 85),
+                        (3, 90),
+                        (4, 85),
+                        (5, 85),
+                        (5, 85),
+                        (6, 85),
+                        (6, 85),
+                        (7, 85),
+                        (7, 90),
+                        (0, 100),
+                    ],
+                ),
+                Self::Sanctuary => (
+                    56.,
+                    40.,
+                    4,
+                    7,
+                    &[
+                        (0, 75),
+                        (1, 80),
+                        (2, 80),
+                        (3, 85),
+                        (4, 80),
+                        (5, 70),
+                        (5, 65),
+                        (6, 65),
+                        (6, 65),
+                        (7, 75),
+                        (7, 80),
+                        (0, 90),
+                    ],
+                ),
+                _ => return None,
+            };
         Some(GroundSuper {
             rx,
             ry,
@@ -511,6 +581,10 @@ enum ContactResult {
     Hit { critical: bool },
 }
 
+fn is_zero<T: Default + PartialEq>(value: &T) -> bool {
+    value == &T::default()
+}
+
 #[derive(Serialize)]
 #[serde(remote = "Self", rename_all = "camelCase")]
 pub struct Actor {
@@ -566,6 +640,18 @@ pub struct Actor {
     pvp_score: Option<PvpScore>,
     ultimate_ms: u32,
     protection_ms: u32,
+    #[serde(skip_serializing_if = "is_zero")]
+    guard_ms: u32,
+    #[serde(skip_serializing_if = "is_zero")]
+    summon_ms: u32,
+    #[serde(skip_serializing_if = "is_zero")]
+    summon_count: u8,
+    #[serde(skip_serializing_if = "is_zero")]
+    summon_pulse_ms: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summon_target: Option<[f32; 2]>,
+    #[serde(skip)]
+    summon_cooldown_ms: u32,
     roll_ms: u32,
     super_ms: u32,
     launch_cooldown_ms: u32,
@@ -743,6 +829,12 @@ impl Actor {
             pvp_score: None,
             ultimate_ms: 0,
             protection_ms: 0,
+            guard_ms: 0,
+            summon_ms: 0,
+            summon_count: 0,
+            summon_pulse_ms: 0,
+            summon_target: None,
+            summon_cooldown_ms: 0,
             roll_ms: 0,
             super_ms: 0,
             launch_cooldown_ms: 0,
@@ -869,6 +961,11 @@ impl Actor {
                     self.flash = 0.;
                     return;
                 }
+                if self.role == Role::Summoner {
+                    self.ultimate_ms = 6000;
+                    self.call_spirits(1, 6000);
+                    return;
+                }
                 self.ultimate_ms = 2000;
                 Motion::Ultimate
             }
@@ -913,6 +1010,12 @@ impl Actor {
 
     fn spend_mana(&mut self, cost: u16) -> bool {
         self.stats.as_mut().is_some_and(|stats| stats.spend(cost))
+    }
+
+    fn call_spirits(&mut self, count: u8, duration: u32) {
+        self.summon_count = self.summon_count.max(count);
+        self.summon_ms = self.summon_ms.max(duration);
+        self.summon_cooldown_ms = 0;
     }
 
     fn start_combo(&mut self, combo: Combo, tick: u64) {
@@ -1023,6 +1126,15 @@ impl Actor {
         self.rest = (self.rest - STEP).max(0.);
         self.ultimate_ms = self.ultimate_ms.saturating_sub(STEP.round() as u32);
         self.protection_ms = self.protection_ms.saturating_sub(STEP.round() as u32);
+        self.guard_ms = self.guard_ms.saturating_sub(STEP.round() as u32);
+        self.summon_ms = self.summon_ms.saturating_sub(STEP.round() as u32);
+        self.summon_pulse_ms = self.summon_pulse_ms.saturating_sub(STEP.round() as u32);
+        self.summon_cooldown_ms = self.summon_cooldown_ms.saturating_sub(STEP.round() as u32);
+        if self.summon_ms == 0 || self.hp == 0 {
+            self.summon_ms = 0;
+            self.summon_count = 0;
+            self.summon_target = None;
+        }
         self.roll_ms = self.roll_ms.saturating_sub(STEP.round() as u32);
         self.super_ms = self.super_ms.saturating_sub(STEP.round() as u32);
         self.launch_cooldown_ms = self.launch_cooldown_ms.saturating_sub(STEP.round() as u32);
@@ -1071,7 +1183,19 @@ impl Actor {
         let rising = self.rising_strike()
             && self.motion_ms >= 60. * 1.15 * RISING_SLASH_TIME_SCALE
             && self.motion_ms < 180. * 1.15 * RISING_SLASH_TIME_SCALE;
-        let walking = if rising {
+        let charging = matches!(self.role, Role::Assassin | Role::Guardian)
+            && self.motion == Motion::Ultimate
+            && self.motion_ms < 310.;
+        let walking = if charging {
+            Some((
+                self.direction,
+                if self.role == Role::Assassin {
+                    4.8
+                } else {
+                    3.2
+                },
+            ))
+        } else if rising {
             Some((self.direction, 5.8 / RISING_SLASH_TIME_SCALE))
         } else if self.motion.rush() {
             Some((self.direction, 3.15))
@@ -1211,6 +1335,11 @@ impl Actor {
     }
 
     fn apply_damage(&mut self, amount: u16, impact: Impact, tick: u64) {
+        let amount = if self.guard_ms > 0 {
+            amount.div_ceil(2)
+        } else {
+            amount
+        };
         let chain = if let Impact::Technique { chain, .. } = impact {
             chain
         } else {
@@ -1702,6 +1831,10 @@ impl World {
                 if actor.hp > 0 && actor.motion.looping() && actor.role != role =>
             {
                 actor.role = role;
+                actor.summon_ms = 0;
+                actor.summon_count = 0;
+                actor.summon_target = None;
+                actor.guard_ms = 0;
                 actor.refresh_player_profile();
                 actor.combo = None;
                 actor.start(Motion::Idle, actor.direction);
@@ -2267,6 +2400,7 @@ fn distance_sq(x: f32, y: f32, other_x: f32, other_y: f32) -> f32 {
 struct AttackOutcome {
     defeats: u32,
     sanctuary: bool,
+    guard: bool,
 }
 
 struct AttackFrame<'a> {
@@ -2280,10 +2414,72 @@ struct AttackFrame<'a> {
 }
 
 impl AttackFrame<'_> {
+    // Spirits follow their caster and attack one nearby visible opponent per pulse.
+    // They use the same opposing side map as player attacks, including in PvP.
+    fn spirit_attack(
+        &mut self,
+        actor: &mut Actor,
+        victims: &mut BTreeMap<u32, Actor>,
+        targets: Option<&mut [TrainingTarget]>,
+    ) -> u32 {
+        if actor.role != Role::Summoner || actor.summon_ms == 0 || actor.summon_cooldown_ms > 0 {
+            return 0;
+        }
+        let reachable = |x: f32, y: f32| {
+            (actor.x - x).hypot(actor.y - y) <= 190.
+                && self.layout.clear_path((actor.x, actor.y), (x, y))
+        };
+        let target = victims
+            .values()
+            .filter(|v| v.hp > 0 && v.elevation < 15. && reachable(v.x, v.y))
+            .min_by(|a, b| {
+                (a.x - actor.x)
+                    .hypot(a.y - actor.y)
+                    .total_cmp(&(b.x - actor.x).hypot(b.y - actor.y))
+            })
+            .map(|v| v.id);
+        if let Some(id) = target {
+            let victim = victims.get_mut(&id).expect("spirit target exists");
+            let damage = AttackDamage::spirit(actor);
+            let impact = Impact::Technique {
+                direction: Direction::toward(victim.x - actor.x, victim.y - actor.y),
+                chain: None,
+                basic: false,
+                lift: false,
+                shove: Some(0.),
+            };
+            actor.summon_target = Some([victim.x, victim.y]);
+            actor.summon_pulse_ms = 250;
+            actor.summon_cooldown_ms = 900;
+            if let ContactResult::Hit { critical } =
+                victim.receive_attack(damage, impact, self.tick, self.rng)
+            {
+                actor.record_hit(critical);
+                return u32::from(victim.hp == 0);
+            }
+        } else if let Some(target) = targets.and_then(|targets| {
+            targets
+                .iter_mut()
+                .filter(|v| reachable(v.x, v.y))
+                .min_by(|a, b| {
+                    (a.x - actor.x)
+                        .hypot(a.y - actor.y)
+                        .total_cmp(&(b.x - actor.x).hypot(b.y - actor.y))
+                })
+        }) {
+            actor.summon_target = Some([target.x, target.y]);
+            actor.summon_pulse_ms = 250;
+            actor.summon_cooldown_ms = 900;
+            target.flash = 165.;
+            actor.record_hit(false);
+        }
+        0
+    }
+
     fn advance_pvp(&mut self, players: &mut BTreeMap<u32, Actor>) {
         let mut active: Vec<u32> = players
             .values()
-            .filter(|actor| actor.hp > 0 && actor.motion.attack())
+            .filter(|actor| actor.hp > 0 && (actor.motion.attack() || actor.summon_ms > 0))
             .map(|actor| actor.id)
             .collect();
         if self.tick.is_multiple_of(2) {
@@ -2291,10 +2487,18 @@ impl AttackFrame<'_> {
         }
         for id in active {
             let mut actor = players.remove(&id).expect("active player exists");
-            if actor.hp > 0 && actor.motion.attack() {
-                let outcome = self.attack(&mut actor, players, None);
+            if actor.hp > 0 && (actor.motion.attack() || actor.summon_ms > 0) {
+                let summoned = self.spirit_attack(&mut actor, players, None);
+                let outcome = if actor.motion.attack() {
+                    self.attack(&mut actor, players, None)
+                } else {
+                    AttackOutcome::default()
+                };
                 if let Some(score) = &mut actor.pvp_score {
-                    score.knockouts += outcome.defeats;
+                    score.knockouts += outcome.defeats + summoned;
+                }
+                if outcome.guard {
+                    actor.guard_ms = 3000;
                 }
                 if outcome.sanctuary {
                     actor.heal_sanctuary(1, self.tick);
@@ -2312,13 +2516,31 @@ impl AttackFrame<'_> {
     ) -> u32 {
         let mut defeats = 0;
         let mut sanctuary_casts = 0;
+        let mut guards = Vec::new();
         for actor in attackers
             .values_mut()
-            .filter(|actor| actor.hp > 0 && actor.motion.attack())
+            .filter(|actor| actor.hp > 0 && (actor.motion.attack() || actor.summon_ms > 0))
         {
-            let outcome = self.attack(actor, victims, targets.as_deref_mut());
+            defeats += self.spirit_attack(actor, victims, targets.as_deref_mut());
+            let outcome = if actor.motion.attack() {
+                self.attack(actor, victims, targets.as_deref_mut())
+            } else {
+                AttackOutcome::default()
+            };
+            if outcome.guard {
+                let center = actor.cast_center.expect("aegis has a center");
+                guards.push((center, actor.attack_scale() * PLAYER_ATTACK_RANGE_SCALE));
+            }
             defeats += outcome.defeats;
             sanctuary_casts += u16::from(outcome.sanctuary);
+        }
+        for ally in attackers.values_mut().filter(|ally| ally.hp > 0) {
+            if guards.iter().any(|([x, y], scale)| {
+                ((ally.x - x) / (72. * scale)).powi(2) + ((ally.y - y) / (48. * scale)).powi(2)
+                    <= 1.
+            }) {
+                ally.guard_ms = 3000;
+            }
         }
         if sanctuary_casts > 0 {
             for ally in attackers.values_mut() {
@@ -2368,7 +2590,12 @@ impl AttackFrame<'_> {
                 && actor.motion == Motion::Sanctuary
                 && !actor.launched
                 && (spec.strike..spec.fade).contains(&actor.pose);
-            actor.launched |= sanctuary;
+            let first = !actor.launched && (spec.strike..spec.fade).contains(&actor.pose);
+            let guard = first && player && actor.motion == Motion::Aegis;
+            if first && player && actor.motion == Motion::SpiritLegion {
+                actor.call_spirits(3, 8000);
+            }
+            actor.launched |= first;
             let defeats = ground_attack(actor, victims, &spec, tick, self.rng, self.layout);
             if let Some(targets) = targets
                 && (spec.strike..spec.fade).contains(&actor.pose)
@@ -2378,7 +2605,11 @@ impl AttackFrame<'_> {
                     spec.contains(target.x - x, target.y - y)
                 });
             }
-            return AttackOutcome { defeats, sanctuary };
+            return AttackOutcome {
+                defeats,
+                sanctuary,
+                guard,
+            };
         }
         if matches!(actor.role, Role::Mage | Role::Archer) && actor.motion == Motion::Ultimate {
             if !(4..7).contains(&actor.pose) {
@@ -2418,6 +2649,7 @@ impl AttackFrame<'_> {
             return AttackOutcome {
                 defeats,
                 sanctuary: false,
+                guard: false,
             };
         }
         let clip = assets.clip(actor.role, actor.direction, actor.motion);
@@ -2537,7 +2769,11 @@ impl AttackFrame<'_> {
             }
             return AttackOutcome::default();
         }
-        let Some(mask) = clip.mask(actor.pose) else {
+        let shape = combat::StrikeShape::new(actor);
+        let Some(mask) = clip
+            .mask(actor.pose)
+            .or_else(|| shape.map(|_| &clip.frames[actor.pose].sprite))
+        else {
             return AttackOutcome::default();
         };
         let effect = Contact::new(actor, hitbox, mask, player);
@@ -2547,7 +2783,6 @@ impl AttackFrame<'_> {
             *effect = effect.rotated(offset);
         }
         let effects = &effects[..offsets.len()];
-        let shape = combat::StrikeShape::new(actor);
         let rising = actor.rising_strike();
         let dash = actor.motion.dash_strike() || rising;
         let (trail_x, trail_y) = (-actor.vx * STEP / 2000., -actor.vy * STEP / 2000.);
@@ -2592,6 +2827,10 @@ impl AttackFrame<'_> {
                     lift: actor.motion.lifts() || rising,
                     shove: if actor.role == Role::Saint && actor.motion == Motion::Ultimate {
                         Some(29.)
+                    } else if actor.motion == Motion::Ultimate && actor.role == Role::Guardian {
+                        Some(52.)
+                    } else if actor.motion == Motion::Ultimate && actor.role == Role::Assassin {
+                        Some(24.)
                     } else if rising {
                         Some(52.)
                     } else if dash {
@@ -2638,6 +2877,7 @@ impl AttackFrame<'_> {
         AttackOutcome {
             defeats,
             sanctuary: false,
+            guard: false,
         }
     }
 }
@@ -4916,6 +5156,172 @@ mod tests {
         enemy.rest = 10_000.;
         world.enemies.insert(id, enemy);
         id
+    }
+
+    #[test]
+    fn new_charge_skills_advance_hit_forward_once_and_leave_rear_targets_alone() {
+        for role in [Role::Assassin, Role::Guardian] {
+            let (mut world, id) = training(role, 150.);
+            world.targets.clear();
+            let ahead = stationary_enemy(&mut world, 192., 211.);
+            let behind = stationary_enemy(&mut world, 105., 211.);
+            input(
+                &mut world,
+                id,
+                1,
+                Some(Direction::East),
+                Some(Action::Ultimate),
+            );
+            for _ in 0..25 {
+                world.step(assets());
+            }
+            assert!(world.players[&id].x > 170., "{role:?} must advance");
+            assert!(
+                world.enemies[&ahead].hp < 200,
+                "{role:?} must hit along the advance"
+            );
+            assert!(
+                world.enemies[&ahead].hp >= 180,
+                "one cast must not repeatedly hit"
+            );
+            assert_eq!(world.enemies[&behind].hp, 200);
+        }
+    }
+
+    #[test]
+    fn aegis_protects_nearby_living_allies_then_expires_and_halves_damage() {
+        let (mut world, id) = training(Role::Guardian, 216.);
+        let near = world.join("동료");
+        let far = world.join("멀리");
+        {
+            let ally = world.players.get_mut(&near).unwrap();
+            ally.x = 245.;
+            ally.y = 211.;
+        }
+        {
+            let ally = world.players.get_mut(&far).unwrap();
+            ally.x = 430.;
+            ally.y = 211.;
+        }
+        input(&mut world, id, 1, None, Some(Action::Super));
+        step_until(&mut world, |world| world.players[&id].guard_ms > 0);
+        assert_eq!(world.players[&near].guard_ms, 3000);
+        assert_eq!(world.players[&far].guard_ms, 0);
+        let ally = world.players.get_mut(&near).unwrap();
+        let hp = ally.hp;
+        ally.apply_damage(11, Impact::Normal(Direction::East), world.tick);
+        assert_eq!(ally.hp, hp - 6);
+        for _ in 0..93 {
+            world.step(assets());
+        }
+        assert_eq!(world.players[&near].guard_ms, 0);
+    }
+
+    #[test]
+    fn pvp_aegis_does_not_protect_the_opponent() {
+        let mut world = World::for_mode(RoomMode::Pvp);
+        let id = world.join("수호기사");
+        let opponent = world.join("상대");
+        world.command(
+            id,
+            Command::Role {
+                role: Role::Guardian,
+            },
+        );
+        for (id, x) in [(id, 216.), (opponent, 250.)] {
+            let actor = world.players.get_mut(&id).unwrap();
+            actor.x = x;
+            actor.y = 211.;
+            actor.dodge_until = 0;
+        }
+        input(&mut world, id, 1, None, Some(Action::Super));
+        step_until(&mut world, |world| world.players[&id].guard_ms > 0);
+        assert_eq!(world.players[&opponent].guard_ms, 0);
+    }
+
+    #[test]
+    fn summoned_spirits_attack_while_idle_respect_cooldown_and_expire() {
+        let (mut world, id) = training(Role::Summoner, 150.);
+        world.targets.clear();
+        let victim = stationary_enemy(&mut world, 250., 211.);
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        assert_eq!(world.players[&id].summon_count, 1);
+        assert_eq!(world.players[&id].motion, Motion::Idle);
+        world.step(assets());
+        let hp = world.enemies[&victim].hp;
+        assert!(hp < 200);
+        for _ in 0..15 {
+            world.step(assets());
+        }
+        assert_eq!(world.enemies[&victim].hp, hp);
+        for _ in 0..15 {
+            world.step(assets());
+        }
+        assert!(world.enemies[&victim].hp < hp);
+        for _ in 0..160 {
+            world.step(assets());
+        }
+        assert_eq!(world.players[&id].summon_count, 0);
+        let hp = world.enemies[&victim].hp;
+        for _ in 0..35 {
+            world.step(assets());
+        }
+        assert_eq!(world.enemies[&victim].hp, hp);
+    }
+
+    #[test]
+    fn spirit_legion_summons_three_and_role_change_removes_them() {
+        let (mut world, id) = training(Role::Summoner, 216.);
+        input(&mut world, id, 1, None, Some(Action::Super));
+        step_until(&mut world, |world| world.players[&id].summon_count == 3);
+        assert_eq!(world.players[&id].summon_ms, 8000);
+        {
+            let mut caster = Actor::new_player(99, Role::Summoner, 0., 0.);
+            caster.call_spirits(3, 8000);
+            caster.grant_experience(100);
+            caster.activate_surge(world.tick);
+            assert!(caster.surge_active());
+            assert_eq!(caster.summon_count, 3);
+            let until = caster.surge.as_ref().unwrap().until;
+            caster.expire_surge(until);
+            assert_eq!(caster.summon_count, 3);
+        }
+        step_until(&mut world, |world| world.players[&id].motion.looping());
+        world.command(
+            id,
+            Command::Role {
+                role: Role::Assassin,
+            },
+        );
+        assert_eq!(world.players[&id].summon_ms, 0);
+        assert_eq!(world.players[&id].summon_count, 0);
+    }
+
+    #[test]
+    fn spirits_only_attack_opponents_in_pvp_and_credit_the_caster() {
+        let mut world = World::for_mode(RoomMode::Pvp);
+        let id = world.join("소환사");
+        let opponent = world.join("상대");
+        world.command(
+            id,
+            Command::Role {
+                role: Role::Summoner,
+            },
+        );
+        let hp = world.players[&id].hp;
+        for (id, x) in [(id, 150.), (opponent, 240.)] {
+            let actor = world.players.get_mut(&id).unwrap();
+            actor.x = x;
+            actor.y = 211.;
+            actor.dodge_until = 0;
+            actor.combat_chances.evasion_per_luck = 0.;
+        }
+        world.players.get_mut(&opponent).unwrap().hp = 1;
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        world.step(assets());
+        assert_eq!(world.players[&id].hp, hp);
+        assert_eq!(world.players[&opponent].hp, 0);
+        assert_eq!(world.players[&id].pvp_score.as_ref().unwrap().knockouts, 1);
     }
 
     #[test]

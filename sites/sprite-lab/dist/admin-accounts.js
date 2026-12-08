@@ -1,4 +1,4 @@
-const accountRoles = { swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자", archer: "궁수" };
+const accountRoles = { assassin: "암살자", guardian: "수호기사", summoner: "소환사", swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자", archer: "궁수" };
 const accountDateFormat = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Seoul",
 });

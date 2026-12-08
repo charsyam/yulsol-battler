@@ -3,3 +3,6 @@
 .hero-shot.video-shot{aspect-ratio:auto}.hero-shot.video-shot::after{display:none}.hero-shot.video-shot>video{display:block;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain;background:#0b1515}.hero-shot.video-shot figcaption{position:static;padding:18px 22px;background:#14211d;gap:12px;font-size:1rem}.hero-shot.video-shot small{font-size:.75rem;letter-spacing:.015em;line-height:1.7}.hero-shot.video-shot>video:fullscreen{width:100%;height:100%;object-fit:contain}@media(max-width:420px){.hero-shot.video-shot figcaption{padding:15px;gap:9px;font-size:.86rem}.hero-shot.video-shot small{font-size:.7rem}.video-shot .pixel-star{font-size:1.5rem}}
 
 .site-footer .footer-contact{font-size:.875rem;color:var(--muted)}.footer-contact a{text-decoration:underline;text-underline-offset:3px}.footer-contact a:hover{color:var(--accent)}
+.class-layout > *{min-width:0}
+@media(max-width:900px){.class-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.class-tabs button{min-width:0}}
+@media(max-width:600px){.class-tabs button{flex-direction:column;gap:2px}.class-tabs span{white-space:nowrap}}

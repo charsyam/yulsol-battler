@@ -173,6 +173,9 @@ class OnlinePrediction {
         state.ultimateMs = 6000;
         return;
       }
+      if(state.role === "summoner") {
+        callSpirits(state,1,6000);state.ultimateMs=6000;return;
+      }
       state.ultimateMs = 2000;
     } else if (action === ACTION.SUPER && state.superMs <= 0 && canEscape) {
       motion = characterCombat[state.role].superMove;
@@ -207,6 +210,9 @@ class OnlinePrediction {
       state.motionMs += step;
       state.ultimateMs -= step;
       state.protectionMs = Math.max(0, (state.protectionMs ?? 0) - step);
+      state.guardMs = Math.max(0,(state.guardMs ?? 0)-step);
+      state.summonMs = Math.max(0,(state.summonMs ?? 0)-step);
+      state.summonPulseMs = Math.max(0,(state.summonPulseMs ?? 0)-step);
       state.rollMs -= step;
       state.superMs -= step;
       state.launchCooldownMs -= step;
@@ -250,7 +256,8 @@ class OnlinePrediction {
       const rising = ["swordsman", "monk"].includes(state.role) && state.motion === ACTION.ULTIMATE
         && state.motionMs >= combatPacing.realTime(60 * risingSlashTimeScale)
         && state.motionMs < combatPacing.realTime(180 * risingSlashTimeScale);
-      const rush = onlineRush(state.motion) || rising;
+      const charging = ["assassin","guardian"].includes(state.role) && state.motion === ACTION.ULTIMATE && state.motionMs < 310;
+      const rush = onlineRush(state.motion) || rising || charging;
       const rolling = state.motion === ACTION.ROLL && state.motionMs < rollTravelMs;
       const airborne = state.jumpMs !== null;
       const steer = onlineFree(state) || state.motion === ACTION.WHIRLWIND || airborne;
@@ -258,7 +265,7 @@ class OnlinePrediction {
       if (direction) {
         const [dx, dy] = vectors[direction];
         const stride = airborne ? onlineJumpSpeed : 1;
-        const speedMultiplier = rising ? 5.8 / risingSlashTimeScale : rush ? kit.dash.speedMultiplier : rolling ? onlineRollSpeed : stride;
+        const speedMultiplier = charging ? (state.role === "assassin" ? 4.8 : 3.2) : rising ? 5.8 / risingSlashTimeScale : rush ? kit.dash.speedMultiplier : rolling ? onlineRollSpeed : stride;
         const distance = state.speed * speedMultiplier * surgeScale * step / 1000;
         advanceOnlinePosition(state, dx * distance, dy * distance, surgeScale > 1);
       }

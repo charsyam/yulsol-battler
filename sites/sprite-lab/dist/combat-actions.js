@@ -18,6 +18,12 @@ function combatStrikeShape(actor, direction, scale = 1, basicScale = 1.45) {
     else if (basic) [radius, degrees] = [actor.motion === ACTION.ATTACK_LIFT ? 56 : 42, 45];
   } else if (actor.role === "saint") {
     if (basic) [radius, degrees] = [50, 45];
+  } else if (actor.role === "assassin") {
+    if (basic) [radius, degrees] = [32, 32];
+    else if (actor.motion === ACTION.ULTIMATE) [radius, degrees] = [45, 32];
+  } else if (actor.role === "guardian") {
+    if (basic) [radius, degrees] = [42, 45];
+    else if (actor.motion === ACTION.ULTIMATE) [radius, degrees] = [52, 50];
   }
   if (!radius) return null;
   if (actor.sequence?.cast?.spread) degrees = Math.min(180, degrees + 45);
@@ -266,6 +272,42 @@ class DivineProtectionAction extends BattleAction {
   start(world, actor) { actor.protectionMs = 2000; }
   invulnerable(actor) { return actor.protectionMs > 0; }
   drawEffect() {}
+}
+
+class ChargeStrikeAction extends WindupMeleeAction {
+  constructor(role) { super(ACTION.ULTIMATE, { cooldown: 2000 }); this.role = role; this.clips = new WeakMap(); }
+  clip(actions) {
+    if (!this.clips.has(actions)) {
+      const source = actions[ACTION.ULTIMATE], durations = [40,45,50,55,65,70,75,90];
+      this.clips.set(actions, { ...source, name: this.role === "assassin" ? "그림자 돌진" : "방패 돌진",
+        frames: source.frames.map((frame,pose) => ({ ...frame, ms: durations[pose], fx: false,
+          boxes: { ...frame.boxes, hitbox: pose >= 1 && pose < 6 ? { x:-1,y:-1,width:2,height:2 } : null } })) });
+    }
+    return this.clips.get(actions);
+  }
+  step(world,actor,elapsed) {
+    const travel = Math.max(0, Math.min(actor.sequence.elapsed + elapsed, combatPacing.animationTime(310)) - actor.sequence.elapsed);
+    if (travel) world.move(actor, combatPacing.realTime(travel), { rush:true, speedMultiplier: this.role === "assassin" ? 4.8 : 3.2, sweep:true });
+    return true;
+  }
+  knockbackForHit() { return this.role === "guardian" ? 52 : 24; }
+  drawEffect(world,actor,surface) {
+    const shape = combatStrikeShape(actor,world.directionVector(actor.direction),world.attackRangeScale?.(actor) ?? 1);
+    if (shape && actor.pose >= 1 && actor.pose < 6) drawStrikeShape(surface,shape,this.role);
+  }
+}
+
+class SummonSpiritAction extends DivineProtectionAction {
+  constructor() { super(); this.cooldown = 6000; }
+  clip(actions) { const clip = super.clip(actions); clip.name = "정령 소환"; return clip; }
+  start(world,actor) { callSpirits(actor,1,6000); }
+  invulnerable() { return false; }
+}
+
+function callSpirits(actor,count,duration) {
+  actor.summonCount = Math.max(actor.summonCount ?? 0,count);
+  actor.summonMs = Math.max(actor.summonMs ?? 0,duration);
+  actor.summonCooldownMs = 0;
 }
 
 class DashAction extends BattleAction {
@@ -864,6 +906,55 @@ class SanctuaryAction extends GroundSuperAction {
   }
 }
 
+class ShadowDanceAction extends GroundSuperAction {
+  constructor() {
+    super(ACTION.SHADOW_DANCE,{ name:"그림자 난무",rx:62,ry:42,strike:3,fade:8,knockback:32,
+      poses:[[0,55],[1,55],[2,60],[4,65],[5,65],[6,65],[4,65],[6,65],[7,80],[0,100]] });
+  }
+  drawGround(world,actor,surface) {
+    const area=this.area(world,actor); surface.save();traceGroundEllipse(surface,area);
+    surface.fillStyle="#b63d7333";surface.fill();surface.strokeStyle="#e08ba5";surface.stroke();surface.restore();
+  }
+  drawEffect(world,actor,surface) {
+    if(actor.pose<this.strike||actor.pose>=this.fade)return;
+    const {x,y,rx,ry}=this.area(world,actor);surface.save();surface.translate(x,y-12);
+    surface.strokeStyle="#ffbdd5";surface.lineWidth=3;
+    for(let i=0;i<3;i++){surface.beginPath();const a=actor.pose*.9+i*Math.PI*2/3;
+      surface.ellipse(0,0,rx*.9,ry*.85,a*.25,a,a+1.8);surface.stroke();}
+    surface.restore();
+  }
+}
+
+class AegisAction extends GroundSuperAction {
+  constructor() {
+    super(ACTION.AEGIS,{ name:"수호의 결계",rx:72,ry:48,strike:4,fade:7,knockback:42,
+      poses:[[0,75],[1,80],[2,80],[3,85],[4,80],[5,80],[6,80],[7,85],[7,90],[0,100]] });
+  }
+  frame(world,actor) {
+    if(actor.pose>=this.strike&&actor.pose<this.fade&&!actor.sequence.guarded){actor.sequence.guarded=true;world.castGuard(actor);}
+    super.frame(world,actor);
+  }
+  drawGround(world,actor,surface) { const area=this.area(world,actor);surface.save();traceGroundEllipse(surface,area);
+    surface.fillStyle="#5a9be842";surface.fill();surface.strokeStyle="#9ddcff";surface.lineWidth=2;surface.stroke();surface.restore(); }
+  drawEffect(world,actor,surface) { if(actor.pose<this.strike)return; const {x,y}=this.area(world,actor);
+    surface.save();surface.strokeStyle="#d7efff";surface.lineWidth=3;surface.beginPath();surface.moveTo(x-17,y-46);
+    surface.lineTo(x+17,y-46);surface.lineTo(x+14,y-22);surface.lineTo(x,y-12);surface.lineTo(x-14,y-22);surface.closePath();surface.stroke();surface.restore(); }
+}
+
+class SpiritLegionAction extends AegisAction {
+  constructor() {
+    super();this.id=ACTION.SPIRIT_LEGION;this.name="정령 군단";this.bounds={x:-48,y:-32,width:96,height:64};this.fade=6;
+    this.poses=[[0,75],[1,80],[2,80],[3,85],[4,80],[5,85],[6,85],[7,85],[7,90],[0,100]];
+  }
+  frame(world,actor) {
+    if(actor.pose>=this.strike&&actor.pose<this.fade&&!actor.sequence.summoned){actor.sequence.summoned=true;callSpirits(actor,3,8000);}
+    GroundSuperAction.prototype.frame.call(this,world,actor);
+  }
+  drawGround(world,actor,surface) { const area=this.area(world,actor);surface.save();traceGroundEllipse(surface,area);
+    surface.fillStyle="#52d9b52a";surface.fill();surface.strokeStyle="#8fffe2";surface.lineWidth=2;surface.stroke();surface.restore(); }
+  drawEffect() {}
+}
+
 const actionBehaviors = new Map([
   new BattleAction(ACTION.IDLE),
   new BattleAction(ACTION.WALK),
@@ -886,6 +977,9 @@ const actionBehaviors = new Map([
   new GravityWellAction(),
   new SanctuaryAction(),
   new ArrowRainAction(),
+  new ShadowDanceAction(),
+  new AegisAction(),
+  new SpiritLegionAction(),
   new BattleAction(ACTION.HIT),
   new BattleAction(ACTION.KNOCKBACK),
   new BattleAction(ACTION.DOWN),
@@ -900,7 +994,7 @@ class CharacterCombat {
   action(id) { return this.overrides.get(id) ?? actionBehaviors.get(id); }
   clip(actions, id, direction, role) {
     const override = this.overrides.get(id);
-    if (override?.variant || (override instanceof LaserCannonAction || override instanceof DivineProtectionAction)) return override.clip(actions, direction, role);
+    if (override?.variant || (override instanceof LaserCannonAction || override instanceof DivineProtectionAction || override instanceof ChargeStrikeAction)) return override.clip(actions, direction, role);
     if (id === ACTION.AIR_ATTACK) return quickAirAttack.clip(actions);
     const derived = id === this.superMove || id === ACTION.LAUNCH || id === ACTION.ROLL || comboSteps.has(id);
     return actions[id] ?? (derived ? this.action(id).clip?.(actions, direction, role) : undefined);
@@ -921,6 +1015,17 @@ class SwordsmanCombat extends CharacterCombat {
 }
 
 const characterCombat = Object.freeze({
+  assassin: new CharacterCombat({ superMove: ACTION.SHADOW_DANCE, overrides: [new ChargeStrikeAction("assassin")] }),
+  guardian: new CharacterCombat({ superMove: ACTION.AEGIS, overrides: [new ChargeStrikeAction("guardian")] }),
+  summoner: new CharacterCombat({ superMove: ACTION.SPIRIT_LEGION, overrides: [
+    new SummonSpiritAction(),
+    new ProjectileAction(ACTION.ATTACK),
+    new ProjectileAction(ACTION.ATTACK_VERTICAL, { variant: verticalAttack, baseMotion: ACTION.ATTACK }),
+    new ProjectileAction(ACTION.ATTACK_LIFT, { variant: liftAttack, baseMotion: ACTION.ATTACK }),
+    new ProjectileAction(ACTION.AIR_ATTACK, { variant: quickAirAttack, interrupt: ACTION.JUMP }),
+    new ProjectileAction(ACTION.AIR_VERTICAL, { variant: verticalAttack, baseMotion: ACTION.AIR_ATTACK }),
+    new ProjectileAction(ACTION.AIR_FINISH, { variant: liftAttack, baseMotion: ACTION.AIR_ATTACK }),
+  ] }),
   archer: new CharacterCombat({ superMove: ACTION.ARROW_RAIN, overrides: [
     new ProjectileAction(ACTION.ATTACK),
     new ProjectileAction(ACTION.ATTACK_VERTICAL, { variant: verticalAttack, baseMotion: ACTION.ATTACK }),

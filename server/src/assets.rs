@@ -501,6 +501,21 @@ impl Assets {
                     let protection = Clip::retimed(source, &[50, 50, 50, 50], false);
                     clips.insert((role, direction, Motion::Ultimate), protection);
                 }
+                if matches!(role, Role::Assassin | Role::Guardian) {
+                    let source = &clips[&(role, direction, Motion::Ultimate)];
+                    let mut charge =
+                        Clip::retimed(source, &[40, 45, 50, 55, 65, 70, 75, 90], false);
+                    for (pose, frame) in charge.frames.iter_mut().enumerate() {
+                        frame.hitbox = (1..6).contains(&pose).then_some(Rect {
+                            x: -1.,
+                            y: -1.,
+                            width: 2.,
+                            height: 2.,
+                        });
+                        frame.effect = None;
+                    }
+                    clips.insert((role, direction, Motion::Ultimate), charge);
+                }
                 if matches!(role, Role::Swordsman | Role::Monk) {
                     let source = &clips[&(role, direction, Motion::Ultimate)];
                     let rising = Clip::combo(

@@ -41,6 +41,12 @@ for (const direction of Object.keys(vectors)) {
     } else if(role==='saint') {
       assert.equal(clip.name,'신성 보호');
       assert(clip.frames.every(f=>!f.boxes.hitbox));
+    } else if(['assassin','guardian'].includes(role)) {
+      assert.equal(clip.frames.filter(f=>f.boxes.hitbox).length,5);
+      assert.equal(clip.name,role==='assassin'?'그림자 돌진':'방패 돌진');
+    } else if(role==='summoner') {
+      assert.equal(clip.name,'정령 소환');
+      assert(clip.frames.every(f=>!f.boxes.hitbox));
     } else assert.equal(clip, actions[ACTION.ULTIMATE]);
   }
 }
