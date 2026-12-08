@@ -394,7 +394,8 @@ impl AttackDamage {
         let attributes = actor.attributes();
         let player = actor.stats.is_some();
         let magical = role == Role::Mage
-            || role == Role::Saint && matches!(motion, Motion::Ultimate | Motion::Sanctuary);
+            || role == Role::Saint
+                && (player || matches!(motion, Motion::Ultimate | Motion::Sanctuary));
         let power = if magical {
             attributes.intelligence
         } else {
@@ -414,6 +415,9 @@ impl AttackDamage {
             motion if motion.dash_strike() || (role == Role::Swordsman && motion.air_strike()) => {
                 basic + 3
             }
+            Motion::GravityWell if player => (basic * 7 + 1) / 2,
+            Motion::ThunderSlam if player => (basic * 14 + 2) / 5,
+            Motion::Sanctuary if player => basic * 3,
             motion if motion.is_super() => basic + 8,
             _ => basic,
         };
@@ -572,11 +576,11 @@ mod tests {
     }
 
     #[test]
-    fn swordsman_skill_adjustment_preserves_other_roles_and_enemy_damage() {
+    fn class_supers_have_distinct_power_without_changing_enemy_damage() {
         for (role, ultimate, super_move) in [
-            (Role::Mage, 12, 12),
-            (Role::Monk, 21, 15),
-            (Role::Saint, 15, 13),
+            (Role::Mage, 12, 14),
+            (Role::Monk, 21, 20),
+            (Role::Saint, 15, 15),
         ] {
             let mut actor = super::super::Actor::new_player(1, role, 0., 0.);
             actor.motion = Motion::Ultimate;

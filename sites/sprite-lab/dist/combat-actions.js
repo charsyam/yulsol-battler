@@ -3,9 +3,78 @@ const swordsmanSkillMultipliers = Object.freeze({
   [ACTION.WHIRLWIND]: 3,
 });
 
-function swordsmanSkillPower(power, multiplier, critical) {
+function skillDamagePower(power, multiplier, critical) {
   const base = Math.round(power * multiplier);
   return critical ? Math.ceil(base * 1.5) : base;
+}
+
+// These filled sectors match server/game/combat.rs; FX transparency is decorative.
+function combatStrikeShape(actor, direction, scale = 1, basicScale = 1.45) {
+  const basic = [ACTION.ATTACK, ACTION.ATTACK_VERTICAL, ACTION.ATTACK_LIFT].includes(actor.motion);
+  if (actor.air || comboSteps.get(actor.motion)?.air) return null;
+  let radius, degrees;
+  if (actor.role === "monk") {
+    if (actor.motion === ACTION.ULTIMATE) [radius, degrees] = [76, 65];
+    else if (basic) [radius, degrees] = [actor.motion === ACTION.ATTACK_LIFT ? 56 : 42, 70];
+  } else if (actor.role === "saint") {
+    if (actor.motion === ACTION.ULTIMATE) [radius, degrees] = [52, 180];
+    else if (basic) [radius, degrees] = [50, 60];
+  }
+  if (!radius) return null;
+  if (actor.sequence?.cast?.spread) degrees = Math.min(180, degrees + 45);
+  return { x: Math.round(actor.x), y: Math.round(actor.y) - Math.round(actor.elevation ?? 0) - 15,
+    radius: radius * (actor.surgeScale ?? 1) * scale * (basic ? basicScale : 1),
+    facing: Math.atan2(direction[1], direction[0]), halfAngle: degrees * Math.PI / 180 };
+}
+
+function strikeShapeContact(shape, hurt) {
+  if (!shape || !hurt) return null;
+  const { x: ox, y: oy, radius, facing, halfAngle } = shape;
+  const left = Math.ceil(Math.max(ox - radius, hurt.x));
+  const right = Math.ceil(Math.min(ox + radius, hurt.x + hurt.width));
+  const top = Math.ceil(Math.max(oy - radius, hurt.y));
+  const bottom = Math.ceil(Math.min(oy + radius, hurt.y + hurt.height));
+  for (let y = top; y < bottom; y += 1) for (let x = left; x < right; x += 1) {
+    const dx = x - ox, dy = y - oy, angle = Math.atan2(dy, dx) - facing;
+    if (dx * dx + dy * dy <= radius * radius && Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) <= halfAngle) return { x, y };
+  }
+  return null;
+}
+
+function drawStrikeShape(surface, shape, role, debug = false) {
+  const { x, y, radius, facing, halfAngle } = shape;
+  const saint = role === "saint";
+  surface.save();
+  surface.beginPath();
+  if (halfAngle < Math.PI) surface.moveTo(x, y);
+  surface.arc(x, y, radius, facing - halfAngle, facing + halfAngle);
+  surface.closePath();
+  surface.fillStyle = saint ? "#fff2a624" : "#8ee9ff1c";
+  surface.fill();
+  if (debug) {
+    surface.strokeStyle = "#ff8ca0";
+    surface.lineWidth = 1;
+    surface.stroke();
+  } else {
+    // Concentric shock waves show the reach without drawing targeting-cone edges.
+    for (const [scale, width, color] of [[1, 3, saint ? "#fff3b2" : "#d7fbff"],
+      [.79, 2, saint ? "#efc66d" : "#80dce8"], [.55, 1, saint ? "#fffce3" : "#b6f3ff"]]) {
+      surface.beginPath();
+      surface.arc(x, y, radius * scale, facing - halfAngle * .95, facing + halfAngle * .95);
+      surface.lineWidth = width;
+      surface.strokeStyle = color;
+      surface.stroke();
+    }
+    surface.fillStyle = saint ? "#fffce2" : "#e3fdff";
+    for (let i = -2; i <= 2; i += 1) {
+      const angle = facing + i * halfAngle * .37;
+      const px = Math.round(x + Math.cos(angle) * radius * .9);
+      const py = Math.round(y + Math.sin(angle) * radius * .9);
+      surface.fillRect(px - 2, py, 5, 1);
+      surface.fillRect(px, py - 2, 1, 5);
+    }
+  }
+  surface.restore();
 }
 
 class BattleAction {
@@ -269,7 +338,7 @@ class GroundSuperAction extends BattleAction {
 class ThunderSlamAction extends GroundSuperAction {
   constructor() {
     super(ACTION.THUNDER_SLAM, {
-      name: "천둥 강타", rx: 62, ry: 39, strike: 4, fade: 9,
+      name: "천둥 강타", rx: 72, ry: 48, strike: 4, fade: 9,
       poses: [[0, 75], [1, 80], [2, 85], [3, 90], [5, 70], [5, 60],
         [5, 60], [6, 65], [6, 65], [7, 70], [7, 75], [0, 95]],
     });
@@ -348,7 +417,7 @@ class ThunderSlamAction extends GroundSuperAction {
 class GravityWellAction extends GroundSuperAction {
   constructor() {
     super(ACTION.GRAVITY_WELL, {
-      name: "중력 우물", rx: 49, ry: 34, strike: 6, fade: 8,
+      name: "중력 우물", rx: 60, ry: 42, strike: 6, fade: 8,
       poses: [[0, 60], [1, 65], [2, 80], [3, 80], [4, 85], [4, 85],
         [5, 70], [5, 65], [6, 65], [6, 65], [7, 75], [0, 90]],
     });
@@ -356,7 +425,7 @@ class GravityWellAction extends GroundSuperAction {
 
   step(world, actor, elapsed) {
     if (actor.pose >= 2 && actor.pose < this.strike) {
-      const speed = 125 * (1 + world.upgradeRank(actor, "pull") * .35);
+      const speed = 155 * (1 + world.upgradeRank(actor, "pull") * .35);
       world.pullGroundVictims(actor, this.area(world, actor), speed * elapsed / 1000);
     }
     return true;
@@ -421,7 +490,7 @@ class GravityWellAction extends GroundSuperAction {
 class SanctuaryAction extends GroundSuperAction {
   constructor() {
     super(ACTION.SANCTUARY, {
-      name: "성역", rx: 55, ry: 36, strike: 4, fade: 7, knockback: 29,
+      name: "성역", rx: 66, ry: 46, strike: 4, fade: 7, knockback: 29,
       poses: [[0, 75], [1, 80], [2, 80], [3, 85], [4, 80], [5, 70],
         [5, 65], [6, 65], [6, 65], [7, 75], [7, 80], [0, 90]],
     });

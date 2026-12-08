@@ -253,9 +253,9 @@ function paintTarget({ x, y, flash }) {
 const profiles = {
   swordsman: { str: 6, int: 2, luck: 5, speed: 83, mp: 72, armor: 2, ward: 2, attack: 1, ultimate: swordsmanSkillMultipliers[ACTION.ULTIMATE],
     [ACTION.WHIRLWIND]: swordsmanSkillMultipliers[ACTION.WHIRLWIND], [ACTION.DASH_ATTACK]: 1.2, [ACTION.AIR_ATTACK]: 1.25 },
-  mage: { str: 2, int: 4, luck: 6, speed: 80, mp: 112, armor: 1, ward: 3, attack: 1, ultimate: 2.1, [ACTION.GRAVITY_WELL]: 2.65 },
-  monk: { str: 7, int: 2, luck: 8, speed: 87, mp: 64, armor: 2, ward: 1, attack: 1.1, ultimate: 2.1, [ACTION.THUNDER_SLAM]: 1.55 },
-  saint: { str: 5, int: 5, luck: 4, speed: 81, mp: 96, armor: 3, ward: 4, attack: 1.1, ultimate: 2.4, [ACTION.SANCTUARY]: 1.7 },
+  mage: { str: 2, int: 4, luck: 6, speed: 80, mp: 112, armor: 1, ward: 3, attack: 1, ultimate: 3, [ACTION.GRAVITY_WELL]: 3.5 },
+  monk: { str: 7, int: 2, luck: 8, speed: 87, mp: 64, armor: 2, ward: 1, attack: 1, ultimate: 3, [ACTION.THUNDER_SLAM]: 2.8 },
+  saint: { str: 5, int: 5, luck: 4, speed: 81, mp: 96, armor: 3, ward: 4, attack: 1, ultimate: 3, [ACTION.SANCTUARY]: 3 },
 };
 const maxPlayerHP = 200;
 let activeCharacter;
@@ -711,7 +711,7 @@ function contactPoint(effect, hurt, victim) {
       }
       const row = sy + Math.floor((py - layout.y) * source.bounds.height / layout.height);
       const column = sx + Math.floor((px - layout.x) * source.bounds.width / layout.width);
-      if (source.data[(row * width + column) * 4 + 3] < minAlpha) continue;
+      if (!effect.filled && source.data[(row * width + column) * 4 + 3] < minAlpha) continue;
       if (sprite) {
         const victimColumn = Math.floor(x + .5 - vx - shear);
         if (victimColumn < 0 || victimColumn >= width || victimRow < 0 || victimRow >= height) continue;
@@ -741,7 +741,17 @@ function drawEffect(effect) {
   if (altered) ctx.restore();
 }
 
+function playerStrikeShape(actor) {
+  if (actor !== player && !actor.onlinePeer) return null;
+  return combatStrikeShape(actor, vectors[actor.direction], attackRangeScale(actor), onlineBattle?.basicReachScale ?? 1.45);
+}
+
 function drawAttackEffect(actor) {
+  const shape = playerStrikeShape(actor);
+  if (shape && frameBox(actor, actor.motion, actor.direction, actor.pose, "hitbox")) {
+    drawStrikeShape(ctx, shape, actor.role);
+    return;
+  }
   const projectile = characterCombat[actor.role].action(actor.motion).projectile;
   if (projectile && comboSteps.get(actor.motion)?.air && (actor.pose === 1 || actor.pose === 2)) {
     const [dx, dy] = vectors[actor.direction];
@@ -778,6 +788,10 @@ function outlineAttackEffect(effect) {
 }
 
 function drawAttackHitbox(actor) {
+  const shape = playerStrikeShape(actor);
+  if (shape && frameBox(actor, actor.motion, actor.direction, actor.pose, "hitbox")) {
+    drawStrikeShape(ctx, shape, actor.role, true); return;
+  }
   if (characterCombat[actor.role].action(actor.motion).projectile) return;
   if ((actor === player || actor.onlinePeer) && isAttack(actor.motion)) {
     for (const effect of attackEffects(actor)) {
@@ -802,32 +816,38 @@ function mageShot(actor, motion, direction) {
     }
   }
   const lane = best ?? peak.box;
-  const [dx, dy] = vectors[direction];
+  let [dx, dy] = vectors[direction];
+  let aim = 0;
+  if (actor === player && !comboSteps.get(motion)?.air) {
+    const candidates = enemies.filter(v => v.hp).map(v => {
+      const x = v.x - actor.x, y = v.y - actor.y, distance = Math.hypot(x, y);
+      return { distance, x, y, angle: Math.atan2(dx * y - dy * x, dx * x + dy * y) };
+    }).filter(v => v.distance >= 12 && v.distance <= 180 && Math.abs(v.angle) <= Math.PI / 12)
+      .sort((a,b) => a.distance - b.distance);
+    if (candidates[0]) { const v = candidates[0]; dx = v.x / v.distance; dy = v.y / v.distance; aim = v.angle; }
+  }
   const [sourceX, sourceY] = cardinalVectors[spriteDirection(direction)];
   const span = sourceX ? lane.width : lane.height;
   const breadth = sourceX ? lane.height : lane.width;
   const ultimate = motion === ACTION.ULTIMATE;
   const length = Math.min(span, ultimate ? 21 : 15);
-  const thickness = Math.min(breadth, ultimate || clip.comboFx ? 13 : 8);
-  const reach = actor === player ? playerAttackSpread.reach : 1;
-  const mountX = Math.round(actor.x) + lane.x;
+  const owned = actor === player || actor.onlinePeer;
+  const thickness = owned && !comboSteps.get(motion)?.air ? (ultimate ? 20 : 12)
+    : Math.min(breadth, ultimate || clip.comboFx ? 13 : 8);
   const air = comboSteps.get(motion)?.air;
   const elevation = Math.round(actor.elevation * (air ? .45 : 1));
-  const mountY = Math.round(actor.y) - elevation + lane.y;
-  const x = sourceX ? mountX + (sourceX > 0 ? length / 2 : lane.width - length / 2) : mountX + lane.width / 2;
-  const y = sourceY ? mountY + (sourceY > 0 ? length / 2 : lane.height - length / 2) : mountY + lane.height / 2;
-  const angle = diagonalFacing[direction]?.angle;
+  const angle = (diagonalFacing[direction]?.angle ?? 0) + aim;
   const pivotX = air ? actor.x : Math.round(actor.x);
-  const pivotY = air ? actor.y - elevation - 16 : Math.round(actor.y - actor.elevation) - 15;
-  const origin = air ? { x: pivotX + dx * 12, y: pivotY + dy * 12 }
-    : rotatePoint(x, y, angle, pivotX, pivotY);
+  const pivotY = air ? actor.y - elevation - 16 : Math.round(actor.y - actor.elevation) - 16;
   const scale = attackRangeScale(actor);
   return {
     actor, motion, release, active: Boolean(best), dx, dy, angle,
-    x: pivotX + (origin.x - pivotX) * scale, y: pivotY + (origin.y - pivotY) * scale,
+    x: pivotX + dx * 12 * scale, y: pivotY + dy * 12 * scale,
     width: (sourceX ? length : thickness) * scale, height: (sourceX ? thickness : length) * scale,
-    remaining: (air ? airBoltFlight : Math.max(0, span * reach - length)) * scale,
-    speed: air || comboSteps.get(motion)?.index > 0 ? comboBoltSpeed : ultimate ? 149 : 126,
+    remaining: (air ? airBoltFlight : ((12 + length / 2 + (owned ? (ultimate ? 150 : 90) : (ultimate ? 130 : 76)))
+      * (owned && !ultimate ? 1.45 : 1) * (actor.surgeScale ?? 1) - 12 - length / 2)) * scale,
+    pierce: actor === player && !air ? (ultimate ? 3 : 2) : 1,
+    speed: air || comboSteps.get(motion)?.index > 0 ? comboBoltSpeed : 145,
     path: boltPeak.path, source: boltPeak.mask, sourcePose: boltPeak.pose,
     burst: ultimate ? { path: peak.path, source: peak.mask, sourcePose: peak.pose } : null,
   };
@@ -835,7 +855,7 @@ function mageShot(actor, motion, direction) {
 
 function projectileEffect(shot) {
   const effect = { path: shot.path, source: shot.source, sourcePose: shot.sourcePose, active: shot.active,
-    opacity: shot.opacity,
+    opacity: shot.opacity, filled: shot.actor === player,
     bounds: { x: Math.round(shot.x - shot.width / 2), y: Math.round(shot.y - shot.height / 2),
       width: shot.width, height: shot.height } };
   return orientEffect(effect, shot.angle, shot.x, shot.y);
@@ -843,10 +863,24 @@ function projectileEffect(shot) {
 
 function burstShot(shot) {
   if (!shot.burst) return;
+  if (shot.actor === player && shot.hitTargets) {
+    const radius = 32 * attackRangeScale(shot.actor);
+    for (const victim of enemies) {
+      if (!victim.hp || shot.hitTargets.has(victim)) continue;
+      const hurt = currentBox(victim, "hurtbox");
+      if (!hurt) continue;
+      const dx = shot.x - Math.max(hurt.x, Math.min(shot.x, hurt.x + hurt.width));
+      const dy = shot.y - Math.max(hurt.y, Math.min(shot.y, hurt.y + hurt.height));
+      if (dx * dx + dy * dy > radius * radius) continue;
+      shot.hitTargets.add(victim);
+      damage(shot.actor, victim, shot.motion, { x: victim.x, y: victim.y - 16 },
+        [victim.x - shot.x, victim.y - 16 - shot.y], 24, shot.cast);
+    }
+  }
   const scale = attackRangeScale(shot.actor);
-  bursts.push({ remaining: 190, effect: { ...shot.burst, opacity: shot.opacity,
-    bounds: { x: Math.round(shot.x) - 17 * scale, y: Math.round(shot.y) - 14 * scale,
-      width: 34 * scale, height: 28 * scale } } });
+  bursts.push({ remaining: 190, effect: { ...shot.burst, blast: true, opacity: shot.opacity,
+    bounds: { x: Math.round(shot.x) - 32 * scale, y: Math.round(shot.y) - 32 * scale,
+      width: 64 * scale, height: 64 * scale } } });
 }
 
 function advanceShot(shot, elapsed) {
@@ -858,16 +892,18 @@ function advanceShot(shot, elapsed) {
     shot.y += shot.dy * distance;
     const effect = projectileEffect(shot);
     if (obstacles.some(obstacle => contactPoint({ ...effect, active: true }, obstacle))) {
-      burstShot(shot);
       return false;
     }
     for (const victim of shot.actor === player ? enemies : [player]) {
-      if (!victim.hp || shot.hitTargets.has(victim)) continue;
+      if (!victim.hp || shot.hitTargets.has(victim) || invulnerable(victim)
+        || (victim.immune > 0 && !(shot.cast?.chain && shot.cast.chain === victim.lastHitChain))) continue;
       const impact = contactPoint(effect, currentBox(victim, "hurtbox"), victim);
       if (!impact) continue;
-      if (damage(shot.actor, victim, shot.motion, impact, [shot.dx, shot.dy], undefined, shot.cast)) shot.hitTargets.add(victim);
-      burstShot(shot);
-      return false;
+      shot.hitTargets.add(victim);
+      if (damage(shot.actor, victim, shot.motion, impact, [shot.dx, shot.dy], undefined, shot.cast)) {
+        shot.pierce -= 1;
+        if (shot.pierce <= 0) { burstShot(shot); return false; }
+      }
     }
     for (const target of shot.actor === player ? targets : []) {
       if (shot.hitTargets.has(target) || !contactPoint(effect, targetBox(target))) continue;
@@ -1079,7 +1115,22 @@ function draw() {
   }
   for (const burst of bursts) {
     ctx.globalAlpha = Math.min(1, burst.remaining / 130);
-    drawEffect(burst.effect);
+    const effect = burst.effect;
+    if (effect.blast) {
+      const { x, y, width, height } = effect.bounds;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x + width / 2, y + height / 2, width / 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#9b75ef55";
+      ctx.strokeStyle = "#e4d5ff";
+      ctx.lineWidth = 2;
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x + width / 2, y + height / 2, width / 3, 0, Math.PI * 2);
+      ctx.strokeStyle = "#bca0ff";
+      ctx.stroke();
+      ctx.restore();
+    } else drawEffect(effect);
   }
   ctx.globalAlpha = 1;
   if (onlineBattle) onlineBattle.drawStorm();
@@ -1353,7 +1404,7 @@ const encounterPower = { [ACTION.ENEMY_CLEAVE]: 2.3, [ACTION.ENEMY_CHARGE]: 3.4,
 
 function isMagic(actor, motion) {
   return actor.role === "mage" || motion === ACTION.ENEMY_QUAKE
-    || (actor.role === "saint" && [ACTION.ULTIMATE, ACTION.SANCTUARY].includes(motion));
+    || (actor.role === "saint" && (actor === player || actor.onlinePeer || [ACTION.ULTIMATE, ACTION.SANCTUARY].includes(motion)));
 }
 
 function renderMP(mp = player.mp, maxMP = player.maxMP, asPercent = false) {
@@ -1416,9 +1467,9 @@ function damage(attacker, victim, motion, impact, travel, knockback, cast = atta
   const power = magical ? (attacker.encounter?.int ?? stats.int) : stats.str;
   const resistance = magical ? (victim.encounter?.ward ?? defense.ward) : (victim.encounter?.armor ?? defense.armor);
   const enemyBonus = attacker === player ? 0 : 1;
-  const skillPower = attacker === player && attacker.role === "swordsman"
-    && (motion === ACTION.ULTIMATE || motion === ACTION.WHIRLWIND)
-      ? swordsmanSkillPower(power, multiplier * boost, critical)
+  const skillPower = attacker === player
+    && (motion === ACTION.ULTIMATE || motion === characterCombat[attacker.role].superMove)
+      ? skillDamagePower(power, multiplier * boost, critical)
       : power * multiplier * boost * (critical ? 1.5 : 1);
   const amount = Math.max(1, Math.round(skillPower - resistance + enemyBonus));
   const heavy = baseMotion !== ACTION.ATTACK || Boolean(cast?.lift);
@@ -1529,23 +1580,26 @@ function meleeHits(actor) {
   const effects = attackEffects(actor);
   if (!effects[0]?.active) return;
   const sequence = actor.sequence;
+  const shape = playerStrikeShape(actor);
+  const contact = hurt => shape ? strikeShapeContact(shape, hurt) : null;
   const hits = [];
   for (const victim of actor === player ? enemies : [player]) {
     const hurt = victim.hp && currentBox(victim, "hurtbox");
     if (!hurt || sequence.hit.has(victim)) continue;
-    const impact = spreadContact(effects, hurt, victim);
+    const impact = shape ? contact(hurt) : spreadContact(effects, hurt, victim);
     if (!impact) continue;
     hits.push({ victim, impact });
   }
   for (const { victim, impact } of sequence.behavior.orderHits(actionWorld, actor, hits)) {
     sequence.hit.add(victim);
-    const knockback = sequence.behavior.knockbackForHit(sequence.landedHits);
+    const knockback = actor.role === "saint" && actor.motion === ACTION.ULTIMATE ? 29
+      : sequence.behavior.knockbackForHit(sequence.landedHits);
     if (damage(actor, victim, actor.motion, impact,
       actor.role === "swordsman" && actor.motion === ACTION.ULTIMATE ? vectors[actor.direction] : undefined, knockback)) sequence.landedHits += 1;
   }
   if (actor !== player) return;
   for (const target of targets) {
-    if (sequence.hit.has(target) || !spreadContact(effects, targetBox(target))) continue;
+    if (sequence.hit.has(target) || !(shape ? contact(targetBox(target)) : spreadContact(effects, targetBox(target)))) continue;
     sequence.hit.add(target);
     target.flash = actor.motion === ACTION.ULTIMATE ? 270 : 190;
     soundImpact(sequence.cast);

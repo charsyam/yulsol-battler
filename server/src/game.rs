@@ -8,6 +8,7 @@ use std::{
 };
 
 mod arena;
+mod combat;
 mod encounters;
 mod power_pickups;
 mod scenario;
@@ -260,8 +261,8 @@ impl Motion {
         // Source sprite poses and timing match the three GroundSuperAction implementations.
         let (rx, ry, strike, fade, frames) = match self {
             Self::GravityWell => (
-                49.,
-                34.,
+                60.,
+                42.,
                 6,
                 8,
                 &[
@@ -280,8 +281,8 @@ impl Motion {
                 ],
             ),
             Self::ThunderSlam => (
-                62.,
-                39.,
+                72.,
+                48.,
                 4,
                 9,
                 &[
@@ -300,8 +301,8 @@ impl Motion {
                 ],
             ),
             Self::Sanctuary => (
-                55.,
-                36.,
+                66.,
+                46.,
                 4,
                 7,
                 &[
@@ -1250,6 +1251,8 @@ struct Shot {
     damage: AttackDamage,
     #[serde(skip)]
     left: f32,
+    #[serde(skip)]
+    pierce: u8,
 }
 
 struct ProjectileCast {
@@ -1316,6 +1319,7 @@ pub struct World {
     departed_players: BTreeMap<u64, DepartedPlayer>,
     enemies: BTreeMap<u32, Actor>,
     shots: Vec<Shot>,
+    spell_bursts: Vec<combat::SpellBurst>,
     #[serde(skip)]
     projectile_casts: BTreeMap<u32, ProjectileCast>,
     targets: Vec<TrainingTarget>,
@@ -1385,6 +1389,7 @@ impl World {
             departed_players: BTreeMap::new(),
             enemies: BTreeMap::new(),
             shots: Vec::new(),
+            spell_bursts: Vec::new(),
             projectile_casts: BTreeMap::new(),
             targets,
             scenario,
@@ -1856,6 +1861,8 @@ impl World {
             attacks.advance_side(&mut self.enemies, &mut self.players, None);
         }
 
+        self.spell_bursts.retain(|burst| self.tick < burst.until);
+        let mut explosions = Vec::new();
         let mut finished_shots = Vec::new();
         self.shots.retain_mut(|shot| {
             let cast = self
@@ -1891,7 +1898,7 @@ impl World {
                     .active_obstacles()
                     .any(|wall| bolt.hits_box(wall.rect))
                 {
-                    finished_shots.push((shot.cast, None));
+                    finished_shots.push((shot.cast, None, true));
                     return false;
                 }
                 let victims = if shot.player && !pvp {
@@ -1929,8 +1936,15 @@ impl World {
                                 self.defeats += 1;
                             }
                             cast.contacts.insert(victim.id);
-                            finished_shots.push((shot.cast, Some((critical, knockout))));
-                            return false;
+                            shot.pierce -= 1;
+                            let finished = shot.pierce == 0;
+                            finished_shots.push((shot.cast, Some((critical, knockout)), finished));
+                            if finished {
+                                if shot.player && shot.motion == Motion::Ultimate {
+                                    explosions.push((shot.cast, shot.x, shot.y, shot.damage));
+                                }
+                                return false;
+                            }
                         }
                     }
                 }
@@ -1941,24 +1955,83 @@ impl World {
                         .find(|target| bolt.hits_box(target.hurtbox()))
                 {
                     target.flash = 190.;
-                    finished_shots.push((shot.cast, Some((false, false))));
+                    finished_shots.push((shot.cast, Some((false, false)), true));
+                    if shot.motion == Motion::Ultimate {
+                        explosions.push((shot.cast, shot.x, shot.y, shot.damage));
+                    }
                     return false;
                 }
             }
             shot.left -= step;
             if shot.left <= 0. {
-                finished_shots.push((shot.cast, None));
+                if shot.player && shot.motion == Motion::Ultimate {
+                    explosions.push((shot.cast, shot.x, shot.y, shot.damage));
+                }
+                finished_shots.push((shot.cast, None, true));
             }
             shot.left > 0.
         });
-        for (id, hit) in finished_shots {
+        for (id, x, y, damage) in explosions {
+            let cast = self
+                .projectile_casts
+                .get_mut(&id)
+                .expect("explosion has a cast");
+            let radius = 32. * PLAYER_ATTACK_RANGE_SCALE;
+            self.spell_bursts.push(combat::SpellBurst {
+                id,
+                x,
+                y,
+                radius,
+                until: self.tick + 7,
+            });
+            let victims = if pvp {
+                &mut self.players
+            } else {
+                &mut self.enemies
+            };
+            for victim in victims.values_mut() {
+                if victim.hp == 0 || victim.id == cast.owner || cast.contacts.contains(&victim.id) {
+                    continue;
+                }
+                let Some(hurt) = hurtbox(assets, victim) else {
+                    continue;
+                };
+                if !combat::circle_hits(x, y, radius, hurt) {
+                    continue;
+                }
+                let impact = Impact::Technique {
+                    direction: Direction::toward(victim.x - x, victim.y - 16. - y),
+                    chain: cast.chain,
+                    lift: false,
+                    shove: Some(24.),
+                };
+                match victim.receive_attack(damage, impact, self.tick, &mut self.combat_rng) {
+                    ContactResult::Blocked => {}
+                    ContactResult::Evaded => {
+                        cast.contacts.insert(victim.id);
+                    }
+                    ContactResult::Hit { critical } => {
+                        cast.contacts.insert(victim.id);
+                        let knockout = victim.hp == 0;
+                        if knockout && !pvp {
+                            self.defeats += 1;
+                        }
+                        // Process hits before the completion event removes this cast.
+                        finished_shots.insert(0, (id, Some((critical, knockout)), false));
+                    }
+                }
+            }
+        }
+        for (id, hit, finished) in finished_shots {
             let cast = self
                 .projectile_casts
                 .get_mut(&id)
                 .expect("completed projectile has a cast");
             let first_hit = hit.filter(|_| !cast.landed);
             cast.landed |= hit.is_some();
-            cast.remaining -= 1;
+            if finished {
+                cast.remaining -= 1;
+            }
             if let Some(actor) = self.players.get_mut(&cast.owner) {
                 if let Some((critical, _)) = first_hit {
                     actor.record_hit(critical);
@@ -2183,7 +2256,7 @@ impl AttackFrame<'_> {
                 if let Some(combo) = &mut actor.combo {
                     combo.flying = true;
                 }
-                let (dx, dy) = actor.direction.vector();
+                let (dx, dy, aim) = combat::projectile_aim(actor, victims);
                 let (lane, _) = clip
                     .attack_peak()
                     .expect("mage action has a projectile lane");
@@ -2196,20 +2269,30 @@ impl AttackFrame<'_> {
                     (lane.height, lane.width)
                 };
                 let length = span.min(if ultimate { 21. } else { 15. });
-                let thickness = breadth.min(
-                    if matches!(actor.motion, Motion::Attack | Motion::AirAttack) {
-                        8.
-                    } else {
-                        13.
-                    },
-                );
+                let thickness = if player && !actor.motion.air_strike() {
+                    if ultimate { 20. } else { 12. }
+                } else {
+                    breadth.min(
+                        if matches!(actor.motion, Motion::Attack | Motion::AirAttack) {
+                            8.
+                        } else {
+                            13.
+                        },
+                    )
+                };
                 let (width, height) = if horizontal {
                     (length, thickness)
                 } else {
                     (thickness, length)
                 };
                 let launch_offset = 12.;
-                let base_flight = if ultimate { 130. } else { 76. };
+                let base_flight = if player {
+                    if ultimate { 150. } else { 90. }
+                } else if ultimate {
+                    130.
+                } else {
+                    76.
+                };
                 let basic_scale = if player && actor.motion.basic_attack() {
                     PLAYER_BASIC_REACH_SCALE
                 } else {
@@ -2255,12 +2338,17 @@ impl AttackFrame<'_> {
                         motion: actor.motion,
                         width: width * range_scale,
                         height: height * range_scale,
-                        angle: actor.direction.angle() + offset,
+                        angle: actor.direction.angle() + aim + offset,
                         side: offset != 0.,
                         cast,
                         player,
                         damage,
                         left: flight * range_scale,
+                        pierce: if player && !air {
+                            if ultimate { 3 } else { 2 }
+                        } else {
+                            1
+                        },
                     });
                     *self.next_id += 1;
                 }
@@ -2277,6 +2365,7 @@ impl AttackFrame<'_> {
             *effect = effect.rotated(offset);
         }
         let effects = &effects[..offsets.len()];
+        let shape = combat::StrikeShape::new(actor);
         let rising = actor.rising_slash();
         let dash = actor.motion.dash_strike() || rising;
         let (trail_x, trail_y) = (-actor.vx * STEP / 2000., -actor.vy * STEP / 2000.);
@@ -2285,10 +2374,14 @@ impl AttackFrame<'_> {
             .filter(|victim| {
                 victim.hp > 0
                     && !actor.contacts.contains(&victim.id)
-                    && effects.iter().any(|effect| {
-                        effect.hits(assets, victim)
-                            || (dash && effect.shifted(trail_x, trail_y).hits(assets, victim))
-                    })
+                    && if let Some(shape) = shape {
+                        hurtbox(assets, victim).is_some_and(|hurt| shape.hits(hurt))
+                    } else {
+                        effects.iter().any(|effect| {
+                            effect.hits(assets, victim)
+                                || (dash && effect.shifted(trail_x, trail_y).hits(assets, victim))
+                        })
+                    }
             })
             .map(|victim| victim.id)
             .collect();
@@ -2314,7 +2407,9 @@ impl AttackFrame<'_> {
                     },
                     chain: actor.chain(),
                     lift: actor.motion.lifts() || rising,
-                    shove: if rising {
+                    shove: if actor.role == Role::Saint && actor.motion == Motion::Ultimate {
+                        Some(29.)
+                    } else if rising {
                         Some(52.)
                     } else if dash {
                         let distances = if actor.motion.combo_next().is_some() {
@@ -2347,10 +2442,14 @@ impl AttackFrame<'_> {
         }
         if let Some(targets) = targets {
             strike_targets(actor, targets, tick, |target| {
-                effects.iter().any(|effect| {
-                    effect.hits_box(target.hurtbox())
-                        || (dash && effect.shifted(trail_x, trail_y).hits_box(target.hurtbox()))
-                })
+                if let Some(shape) = shape {
+                    shape.hits(target.hurtbox())
+                } else {
+                    effects.iter().any(|effect| {
+                        effect.hits_box(target.hurtbox())
+                            || (dash && effect.shifted(trail_x, trail_y).hits_box(target.hurtbox()))
+                    })
+                }
             });
         }
         AttackOutcome {
@@ -2408,7 +2507,7 @@ fn ground_attack(
             let (dx, dy) = (x - victim.x, y - victim.y);
             let distance = dx.hypot(dy);
             if distance > 8. {
-                let scale = (125. * STEP / 1000.).min(distance - 8.) / distance;
+                let scale = (155. * STEP / 1000.).min(distance - 8.) / distance;
                 let (before_x, before_y) = (victim.x, victim.y);
                 victim.translate(layout, dx * scale, dy * scale);
                 victim.vx += (victim.x - before_x) * 1000. / STEP;
@@ -2476,6 +2575,7 @@ struct Contact<'a> {
     sin: f32,
     cos: f32,
     extent: f32,
+    filled: bool,
 }
 
 impl<'a> Contact<'a> {
@@ -2493,6 +2593,7 @@ impl<'a> Contact<'a> {
             sin,
             cos,
             extent: shot.width.max(shot.height),
+            filled: shot.player,
         }
     }
 
@@ -2564,6 +2665,7 @@ impl<'a> Contact<'a> {
             sin,
             cos,
             extent: 15. + area.x.abs().max(area.y.abs()) + area.width.max(area.height),
+            filled: false,
         }
     }
 
@@ -2602,9 +2704,10 @@ impl<'a> Contact<'a> {
                 (self.center.1 - dx * self.sin + dy * self.cos - self.area.y) / self.area.height;
             (0.0..1.0).contains(&u)
                 && (0.0..1.0).contains(&v)
-                && self
-                    .mask
-                    .contains(source.x + u * source.width, source.y + v * source.height)
+                && (self.filled
+                    || self
+                        .mask
+                        .contains(source.x + u * source.width, source.y + v * source.height))
                 && sprite(x, y)
         })
     }
@@ -3414,8 +3517,8 @@ mod tests {
     }
 
     #[test]
-    fn player_mage_basic_shot_misses_at_the_old_edge_and_hits_closer_targets() {
-        for (x, expected) in [(145., false), (159., true)] {
+    fn player_mage_basic_shot_has_a_bounded_longer_reach() {
+        for (x, expected) in [(125., false), (145., true)] {
             let (mut world, id) = training(Role::Mage, x);
             world.targets[1].x = 65.;
             input(&mut world, id, 1, None, Some(Action::Attack));
@@ -3430,7 +3533,7 @@ mod tests {
     #[test]
     fn player_ground_super_uses_the_reduced_radius() {
         let (mut world, id) = training(Role::Monk, 216.);
-        world.targets[0].x = 274.;
+        world.targets[0].x = 278.;
         world.targets[1] = TrainingTarget {
             x: 267.,
             y: 211.,
@@ -4020,9 +4123,9 @@ mod tests {
     #[test]
     fn ground_supers_hit_once_and_stay_local_to_the_cast_center() {
         for (role, motion, damage) in [
-            (Role::Mage, Motion::GravityWell, 10),
-            (Role::Monk, Motion::ThunderSlam, 13),
-            (Role::Saint, Motion::Sanctuary, 11),
+            (Role::Mage, Motion::GravityWell, 12),
+            (Role::Monk, Motion::ThunderSlam, 18),
+            (Role::Saint, Motion::Sanctuary, 13),
         ] {
             let mut world = World::new();
             world.enemies.clear();
@@ -4386,5 +4489,164 @@ mod tests {
         world.command(id, Command::Respawn);
         assert!(world.players[&id].hp > 0);
         assert_eq!(count(&world, "mana"), 1);
+    }
+    fn stationary_enemy(world: &mut World, x: f32, y: f32) -> u32 {
+        let id = world.id();
+        let mut enemy = Actor::new(id, Role::Swordsman, x, y, 200);
+        enemy.speed = 0.;
+        enemy.rest = 10_000.;
+        world.enemies.insert(id, enemy);
+        id
+    }
+
+    #[test]
+    fn mage_piercing_and_explosion_share_contacts_and_retire_the_cast() {
+        for ultimate in [false, true] {
+            let (mut world, id) = training(Role::Mage, 200.);
+            world.targets.clear();
+            let mut settings = world.settings;
+            settings.combat.critical_per_luck = 0.;
+            world.set_settings(settings);
+            let first = stationary_enemy(&mut world, 250., 211.);
+            let second = stationary_enemy(&mut world, 280., 211.);
+            let third = stationary_enemy(&mut world, 310., 211.);
+            let splash = stationary_enemy(&mut world, 315., 235.);
+            let far = stationary_enemy(&mut world, 370., 250.);
+            world.players.get_mut(&id).unwrap().start(
+                if ultimate {
+                    Motion::Ultimate
+                } else {
+                    Motion::Attack
+                },
+                Direction::East,
+            );
+            step_until(&mut world, |world| !world.shots.is_empty());
+            step_until(&mut world, |world| world.shots.is_empty());
+            let damage = if ultimate { 10 } else { 2 };
+            for target in [first, second] {
+                assert_eq!(world.enemies[&target].hp, 200 - damage);
+            }
+            for target in [third, splash] {
+                assert_eq!(world.enemies[&target].hp, if ultimate { 190 } else { 200 });
+            }
+            assert_eq!(world.enemies[&far].hp, 200);
+            assert_eq!(world.players[&id].hit_event, 1);
+            assert!(world.projectile_casts.is_empty());
+            assert_eq!(world.spell_bursts.is_empty(), !ultimate);
+            for _ in 0..8 {
+                world.step(assets());
+            }
+            assert!(world.spell_bursts.is_empty());
+        }
+    }
+
+    #[test]
+    fn monk_and_saint_sectors_hit_groups_once_in_all_eight_directions() {
+        for role in [Role::Monk, Role::Saint] {
+            for direction in [
+                Direction::East,
+                Direction::West,
+                Direction::North,
+                Direction::South,
+                Direction::Northeast,
+                Direction::Northwest,
+                Direction::Southeast,
+                Direction::Southwest,
+            ] {
+                let (mut world, id) = training(role, 220.);
+                world.targets.clear();
+                world.arena.layout.obstacles.clear();
+                world.players.get_mut(&id).unwrap().y = 160.;
+                let mut settings = world.settings;
+                settings.combat.critical_per_luck = 0.;
+                world.set_settings(settings);
+                let (dx, dy) = direction.vector();
+                let mut front = Vec::new();
+                for offset in [-0.6_f32, 0., 0.6] {
+                    let (sin, cos) = offset.sin_cos();
+                    front.push(stationary_enemy(
+                        &mut world,
+                        220. + (dx * cos - dy * sin) * 35.,
+                        160. + (dx * sin + dy * cos) * 35.,
+                    ));
+                }
+                let rear = stationary_enemy(&mut world, 220. - dx * 55., 160. - dy * 55.);
+                let far = stationary_enemy(&mut world, 220. + dx * 110., 160. + dy * 110.);
+                world
+                    .players
+                    .get_mut(&id)
+                    .unwrap()
+                    .start(Motion::Attack, direction);
+                for _ in 0..20 {
+                    world.step(assets());
+                }
+                let damage = if role == Role::Monk { 5 } else { 3 };
+                for target in front {
+                    assert_eq!(
+                        world.enemies[&target].hp,
+                        200 - damage,
+                        "{role:?} {direction:?}"
+                    );
+                }
+                assert_eq!(world.enemies[&rear].hp, 200);
+                assert_eq!(
+                    world.enemies[&far].hp,
+                    200,
+                    "{role:?} {direction:?} far {:?}",
+                    (world.enemies[&far].x, world.enemies[&far].y)
+                );
+                assert_eq!(world.players[&id].hit_event, 1);
+            }
+        }
+    }
+
+    #[test]
+    fn saint_ultimate_hits_behind_but_monk_ultimate_keeps_a_safe_rear() {
+        for role in [Role::Monk, Role::Saint] {
+            let (mut world, id) = training(role, 220.);
+            world.targets.clear();
+            let rear = stationary_enemy(&mut world, 190., 211.);
+            world
+                .players
+                .get_mut(&id)
+                .unwrap()
+                .start(Motion::Ultimate, Direction::East);
+            for _ in 0..25 {
+                world.step(assets());
+            }
+            assert_eq!(world.enemies[&rear].hp < 200, role == Role::Saint);
+        }
+    }
+    #[test]
+    fn pvp_mage_piercing_and_splash_credit_each_knockout_once() {
+        let mut world = World::for_mode(RoomMode::Pvp);
+        world.arena.layout.obstacles.clear();
+        let caster = world.join("마법사");
+        world.command(caster, Command::Role { role: Role::Mage });
+        let mut rivals = Vec::new();
+        for (x, y) in [(200., 211.), (230., 211.), (260., 211.), (265., 235.)] {
+            let id = world.join("상대");
+            let actor = world.players.get_mut(&id).unwrap();
+            (actor.x, actor.y, actor.hp) = (x, y, 1);
+            rivals.push(id);
+        }
+        world.tick = 40;
+        let mut settings = world.settings;
+        settings.combat.critical_per_luck = 0.;
+        settings.combat.evasion_per_luck = 0.;
+        world.set_settings(settings);
+        let actor = world.players.get_mut(&caster).unwrap();
+        (actor.x, actor.y) = (150., 211.);
+        actor.start(Motion::Ultimate, Direction::East);
+        step_until(&mut world, |world| !world.shots.is_empty());
+        step_until(&mut world, |world| world.shots.is_empty());
+        assert_eq!(world.players[&caster].pvp_score.unwrap().knockouts, 4);
+        assert_eq!(world.players[&caster].hit_event, 1);
+        assert_eq!(world.players[&caster].hp, world.players[&caster].max_hp);
+        for rival in rivals {
+            assert_eq!(world.players[&rival].hp, 0);
+            assert_eq!(world.players[&rival].pvp_score.unwrap().defeats, 1);
+        }
+        assert!(world.projectile_casts.is_empty());
     }
 }

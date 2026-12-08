@@ -749,6 +749,7 @@ pub(super) fn launch_volley(
             player: false,
             damage: AttackDamage::encounter(warning.damage, Motion::EnemyVolley),
             left: warning.range,
+            pierce: 1,
         });
         *next_id += 1;
     }

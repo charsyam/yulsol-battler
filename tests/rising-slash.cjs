@@ -79,10 +79,10 @@ assert.equal(swordsmanSkillMultipliers[ACTION.WHIRLWIND], 3);
 for (const [strength, rising, risingCritical, whirlwind, whirlwindCritical] of [
   [6, 9, 15, 16, 25], [9, 14, 22, 25, 39], [30, 52, 79, 88, 133],
 ]) {
-  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], false) - 2, rising);
-  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], true) - 2, risingCritical);
-  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], false) - 2, whirlwind);
-  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], true) - 2, whirlwindCritical);
+  assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], false) - 2, rising);
+  assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], true) - 2, risingCritical);
+  assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], false) - 2, whirlwind);
+  assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], true) - 2, whirlwindCritical);
   assert(whirlwind > rising);
 }
 const behavior = characterCombat.swordsman.action(ACTION.ULTIMATE);

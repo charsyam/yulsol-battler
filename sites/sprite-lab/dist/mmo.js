@@ -713,6 +713,12 @@ class OnlineBattle {
         dx: shot.vx / speed, dy: shot.vy / speed, angle: shot.angle ?? source.angle,
         volley, opacity: shot.side ? playerAttackSpread.sideOpacity : undefined }];
     });
+    bursts = (world.spellBursts ?? []).map(burst => {
+      const source = mageShot({ role: "mage", x: burst.x, y: burst.y, elevation: 0 }, ACTION.ULTIMATE, "east");
+      return { remaining: Math.max(0, (burst.until - tick) * onlineTickMs), effect: {
+        ...source.burst, blast: true, bounds: { x: burst.x - burst.radius, y: burst.y - burst.radius,
+          width: 2 * burst.radius, height: 2 * burst.radius } } };
+    });
     damageNumbers = damageNumbers.filter(number => (number.remaining -= elapsed) > 0);
     draw();
   };
