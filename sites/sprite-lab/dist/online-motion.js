@@ -168,11 +168,21 @@ class OnlinePrediction {
       }
     } else if (free && action === ACTION.ULTIMATE && state.ultimateMs <= 0) {
       motion = action;
+      if (state.role === "saint") {
+        state.protectionMs = 2000;
+        state.ultimateMs = 6000;
+        return;
+      }
       state.ultimateMs = 2000;
     } else if (action === ACTION.SUPER && state.superMs <= 0 && canEscape) {
       motion = characterCombat[state.role].superMove;
       state.superMs = 5000;
       state.castCenter = [Math.round(state.x), Math.round(state.y)];
+      if (state.role === "archer") {
+        const [dx,dy] = vectors[heading ?? state.direction];
+        const offset = 130 * (this.playerAttackRangeScale ?? .85) * (state.surgeMs > 0 ? this.surgeMultiplier : 1);
+        state.castCenter[0] += dx * offset; state.castCenter[1] += dy * offset;
+      }
       state.impulse = [0, 0];
       state.immune = true;
     }
@@ -196,6 +206,7 @@ class OnlinePrediction {
       remaining -= step;
       state.motionMs += step;
       state.ultimateMs -= step;
+      state.protectionMs = Math.max(0, (state.protectionMs ?? 0) - step);
       state.rollMs -= step;
       state.superMs -= step;
       state.launchCooldownMs -= step;
@@ -236,7 +247,7 @@ class OnlinePrediction {
         state.motion = motion;
       }
       if (heading && (onlineFree(state) || state.motion === ACTION.JUMP)) state.direction = heading;
-      const rising = state.role === "swordsman" && state.motion === ACTION.ULTIMATE
+      const rising = ["swordsman", "monk"].includes(state.role) && state.motion === ACTION.ULTIMATE
         && state.motionMs >= combatPacing.realTime(60 * risingSlashTimeScale)
         && state.motionMs < combatPacing.realTime(180 * risingSlashTimeScale);
       const rush = onlineRush(state.motion) || rising;

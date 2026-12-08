@@ -29,11 +29,18 @@ for (const direction of Object.keys(vectors)) {
   for (const role of Object.keys(characterCombat)) {
     const actions = kit.classes[role].directions[direction].actions;
     const clip = characterCombat[role].clip(actions, ACTION.ULTIMATE, direction, role);
-    if (role === 'swordsman') {
+    if (['swordsman','monk'].includes(role)) {
       assert.equal(clip.frames.reduce((sum,f) => sum+f.ms, 0), 630);
       assert.equal(clip.frames.filter(f => f.boxes.hitbox).length, 2);
       assert.equal(clip.comboFx.style, 'rising');
       assert.equal(clip.risingJumpSheet, actions[ACTION.JUMP].sheet);
+      if(role==='monk')assert.equal(clip.risingStyle,'fist');
+    } else if(['mage','archer'].includes(role)) {
+      assert.equal(clip.name,role==='archer'?'관통 사격':'레이저포');
+      assert.equal(clip.frames.filter(f=>f.boxes.hitbox).length,3);
+    } else if(role==='saint') {
+      assert.equal(clip.name,'신성 보호');
+      assert(clip.frames.every(f=>!f.boxes.hitbox));
     } else assert.equal(clip, actions[ACTION.ULTIMATE]);
   }
 }
@@ -53,14 +60,35 @@ assert.equal(actor.motion, ACTION.ULTIMATE);
 prediction.advance(actor, null, 500);
 assert.equal(actor.motion, ACTION.IDLE);
 assert(actor.ultimateMs > 0);
-for (const role of ['mage', 'monk', 'saint']) {
+for (const role of ['mage']) {
   const other = state(role);
   prediction.action(other, ACTION.ULTIMATE, 'east');
   prediction.advance(other, null, 320);
   assert.equal(other.x, 200);
 }
+const protectedSaint=state('saint');
+prediction.action(protectedSaint,ACTION.ULTIMATE,'east');
+assert.equal(protectedSaint.motion,ACTION.IDLE);
+assert.equal(protectedSaint.protectionMs,2000);
+assert.equal(protectedSaint.ultimateMs,6000);
+prediction.advance(protectedSaint,'east',1000);
+assert(protectedSaint.x>200);
+assert(protectedSaint.protectionMs>990&&protectedSaint.protectionMs<1010);
+prediction.action(protectedSaint,ACTION.ATTACK,'east');
+assert.equal(protectedSaint.motion,ACTION.ATTACK);
+prediction.advance(protectedSaint,null,1100);
+assert.equal(protectedSaint.protectionMs,0);
+assert(protectedSaint.ultimateMs>3000);
+const fist=state('monk');
+prediction.action(fist,ACTION.ULTIMATE,'east');
+prediction.advance(fist,'west',320);
+assert(fist.x>245&&fist.x<265,'monk uppercut advances in its locked direction');
+assert.equal(fist.direction,'east');
+prediction.advance(fist,null,500);
+assert.equal(fist.motion,ACTION.IDLE);
+assert(fist.ultimateMs>0);
 obstacles = [{ x: 240, y: 100, width: 10, height: 200 }];
-const blocked = state();
+const blocked = state('monk');
 prediction.action(blocked, ACTION.ULTIMATE, 'east');
 prediction.advance(blocked, null, 320);
 assert(blocked.x <= 232);
@@ -75,20 +103,24 @@ assert.equal(risingSlashElevation(240), 32);
 assert.equal(risingSlashElevation(360), 32);
 assert.equal(risingSlashElevation(630), 0);
 assert.equal(swordsmanSkillMultipliers[ACTION.ULTIMATE], 1.8);
-assert.equal(swordsmanSkillMultipliers[ACTION.WHIRLWIND], 3);
+assert.equal(swordsmanSkillMultipliers[ACTION.WHIRLWIND], 1.5);
 for (const [strength, rising, risingCritical, whirlwind, whirlwindCritical] of [
-  [6, 9, 15, 16, 25], [9, 14, 22, 25, 39], [30, 52, 79, 88, 133],
+  [6, 9, 15, 7, 12], [9, 14, 22, 12, 19], [30, 52, 79, 43, 66],
 ]) {
   assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], false) - 2, rising);
   assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], true) - 2, risingCritical);
   assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], false) - 2, whirlwind);
   assert.equal(skillDamagePower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], true) - 2, whirlwindCritical);
-  assert(whirlwind > rising);
+  assert(whirlwind < rising);
 }
 const behavior = characterCombat.swordsman.action(ACTION.ULTIMATE);
 assert.equal(behavior.knockbackForHit(0), 52);
 assert.equal(behavior.knockbackForHit(8), 52);
 assert.equal(behavior.variant.lift.peak, 22);
+const punch=characterCombat.monk.action(ACTION.ULTIMATE);
+assert.equal(punch.knockbackForHit(0),52);
+assert.equal(punch.variant.lift.peak,22);
+assert.equal(punch.cooldown,2000);
 `, context);
 const playSource = fs.readFileSync(path.join(dist, 'play.js'), 'utf8');
 vm.runInContext(playSource.slice(playSource.indexOf('const profiles ='), playSource.indexOf('const maxPlayerHP =')), context);
@@ -103,7 +135,7 @@ function invulnerable() { return false; }
 function isMagic() { return false; }
 function applyDamage(attacker, target, result) { return result.amount; }
 for (const [strength, rising, risingCritical, whirlwind, whirlwindCritical] of [
-  [6, 9, 15, 16, 25], [9, 14, 22, 25, 39], [30, 52, 79, 88, 133],
+  [6, 9, 15, 7, 12], [9, 14, 22, 12, 19], [30, 52, 79, 43, 66],
 ]) {
   player.stats.str = strength;
   player.stats.luck = 0;

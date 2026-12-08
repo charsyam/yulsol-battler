@@ -693,6 +693,7 @@ pub(super) fn strike(
             Impact::Technique {
                 direction,
                 chain: None,
+                basic: false,
                 lift: false,
                 shove: Some(warning.knockback),
             },
@@ -741,6 +742,7 @@ pub(super) fn launch_volley(
             vy: dy * 206.,
             direction: Direction::East,
             motion: actor.motion,
+            role: actor.role,
             width: 16.,
             height: 8.,
             angle: dy.atan2(dx),

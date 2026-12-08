@@ -137,6 +137,7 @@ const liftAttack = new ComboVariant("lift", {
 });
 
 const comboColors = {
+  archer: ["#709450", "#f1e3a3"],
   swordsman: ["#e58944", "#fff0b5"], mage: ["#9653d4", "#f4dfff"],
   monk: ["#f18c47", "#fff2bc"], saint: ["#efb446", "#fffdd7"],
 };

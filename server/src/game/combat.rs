@@ -29,11 +29,10 @@ impl StrikeShape {
             Motion::Attack | Motion::AttackVertical | Motion::AttackLift
         );
         let (radius, degrees) = match (actor.role, actor.motion) {
-            (Role::Monk, Motion::Ultimate) => (76., 65.),
-            (Role::Monk, Motion::AttackLift) => (56., 70.),
-            (Role::Monk, _) if basic => (42., 70.),
-            (Role::Saint, Motion::Ultimate) => (52., 180.),
-            (Role::Saint, _) if basic => (50., 60.),
+            (Role::Monk, Motion::Ultimate) => (44., 40.),
+            (Role::Monk, Motion::AttackLift) => (56., 45.),
+            (Role::Monk, _) if basic => (42., 45.),
+            (Role::Saint, _) if basic => (50., 45.),
             _ => return None,
         };
         let (dx, dy) = actor.direction.vector();
@@ -105,9 +104,78 @@ pub(super) fn projectile_aim(actor: &Actor, victims: &BTreeMap<u32, Actor>) -> (
     candidate.map_or((dx, dy, 0.), |(_, x, y, angle)| (x, y, angle))
 }
 
+pub(super) struct DirectedStrike {
+    x: f32,
+    y: f32,
+    dx: f32,
+    dy: f32,
+    length: f32,
+    half_width: f32,
+}
+
+impl DirectedStrike {
+    pub fn new(actor: &Actor, scale: f32) -> Self {
+        let (dx, dy) = actor.direction.vector();
+        Self {
+            x: actor.x,
+            y: actor.y,
+            dx,
+            dy,
+            length: if actor.role == Role::Archer {
+                300.
+            } else {
+                360.
+            } * scale,
+            half_width: if actor.role == Role::Archer { 8. } else { 12. } * scale,
+        }
+    }
+
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        let (x, y) = (x - self.x, y - self.y);
+        let forward = x * self.dx + y * self.dy;
+        forward >= 0.
+            && forward <= self.length
+            && (x * self.dy - y * self.dx).abs() <= self.half_width
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn directed_spells_keep_forward_length_and_width_in_all_eight_directions() {
+        for role in [Role::Mage, Role::Archer] {
+            let mut actor = Actor::new_player(1, role, 200., 160.);
+            for direction in [
+                Direction::East,
+                Direction::West,
+                Direction::North,
+                Direction::South,
+                Direction::Northeast,
+                Direction::Northwest,
+                Direction::Southeast,
+                Direction::Southwest,
+            ] {
+                actor.direction = direction;
+                let beam = DirectedStrike::new(&actor, PLAYER_ATTACK_RANGE_SCALE);
+                let (dx, dy) = direction.vector();
+                let length = if role == Role::Mage { 306. } else { 255. };
+                let width = if role == Role::Mage { 10.2 } else { 6.8 };
+                assert!(beam.contains(200. + dx * (length - 1.), 160. + dy * (length - 1.)));
+                assert!(!beam.contains(200. + dx * (length + 2.), 160. + dy * (length + 2.)));
+                assert!(!beam.contains(200. - dx * 5., 160. - dy * 5.));
+                assert!(beam.contains(
+                    200. + dx * 60. - dy * (width - 1.),
+                    160. + dy * 60. + dx * (width - 1.)
+                ));
+                assert!(!beam.contains(
+                    200. + dx * 60. - dy * (width + 2.),
+                    160. + dy * 60. + dx * (width + 2.)
+                ));
+            }
+        }
+    }
 
     #[test]
     fn aim_assist_only_adjusts_forward_ground_shots_within_fifteen_degrees() {
@@ -148,6 +216,8 @@ mod tests {
         };
         assert!(shape.hits(point(249., 196.)));
         assert!(!shape.hits(point(253., 196.)));
+        assert!(shape.hits(point(230., 216.)));
+        assert!(!shape.hits(point(220., 226.)));
         assert!(!shape.hits(point(180., 196.)));
         assert!(!shape.hits(point(200., 225.)));
         actor.cast_spread = true;

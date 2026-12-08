@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"build:archer":"node build-archer-assets.cjs"},"dependencies":{"@napi-rs/canvas":"1.2.1"}}

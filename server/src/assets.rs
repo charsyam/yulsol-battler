@@ -1,6 +1,6 @@
 use crate::game::{
-    AIR_OPENER_FRAMES, COMBO_FOLLOW_FRAMES, COMBO_FOLLOW_SPEED, Direction, Motion,
-    RISING_SLASH_FRAMES, RISING_SLASH_TIME_SCALE, ROLL_FRAMES, Role,
+    AIR_OPENER_FRAMES, COMBO_FOLLOW_FRAMES, COMBO_FOLLOW_SPEED, Direction, LASER_CANNON_FRAMES,
+    Motion, RISING_SLASH_FRAMES, RISING_SLASH_TIME_SCALE, ROLL_FRAMES, Role,
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, error::Error, fs, path::Path};
@@ -483,7 +483,25 @@ impl Assets {
                     );
                     clips.insert((role, direction, motion), clip);
                 }
-                if role == Role::Swordsman {
+                if matches!(role, Role::Mage | Role::Archer) {
+                    let source = &clips[&(role, direction, Motion::Ultimate)];
+                    let mut cannon = Clip::retimed(source, &LASER_CANNON_FRAMES, false);
+                    for (pose, frame) in cannon.frames.iter_mut().enumerate() {
+                        frame.hitbox = (4..7).contains(&pose).then_some(Rect {
+                            x: 0.,
+                            y: 0.,
+                            width: 1.,
+                            height: 1.,
+                        });
+                    }
+                    clips.insert((role, direction, Motion::Ultimate), cannon);
+                }
+                if role == Role::Saint {
+                    let source = &clips[&(role, direction, Motion::Ultimate)];
+                    let protection = Clip::retimed(source, &[50, 50, 50, 50], false);
+                    clips.insert((role, direction, Motion::Ultimate), protection);
+                }
+                if matches!(role, Role::Swordsman | Role::Monk) {
                     let source = &clips[&(role, direction, Motion::Ultimate)];
                     let rising = Clip::combo(
                         source,

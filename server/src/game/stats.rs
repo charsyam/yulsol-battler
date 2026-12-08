@@ -74,6 +74,17 @@ impl Role {
                 speed: 96.,
                 max_mp: 64,
             },
+            Self::Archer => &RoleProfile {
+                attributes: Attributes {
+                    strength: 6,
+                    intelligence: 2,
+                    luck: 7,
+                    armor: 1,
+                    ward: 2,
+                },
+                speed: 92.,
+                max_mp: 80,
+            },
             Self::Saint => &RoleProfile {
                 attributes: Attributes {
                     strength: 5,
@@ -409,15 +420,17 @@ impl AttackDamage {
         let base = match motion {
             // Rising slash trades burst damage for its advance, lift, and knockback.
             Motion::Ultimate if player && role == Role::Swordsman => (basic * 9 + 2) / 5,
+            Motion::Ultimate if player && role == Role::Archer => basic * 2,
             Motion::Ultimate => basic * 3,
-            Motion::Whirlwind if player && role == Role::Swordsman => basic * 3,
+            Motion::Whirlwind if player && role == Role::Swordsman => (basic * 3 + 1) / 2,
             Motion::Whirlwind => basic + 3,
             motion if motion.dash_strike() || (role == Role::Swordsman && motion.air_strike()) => {
                 basic + 3
             }
-            Motion::GravityWell if player => (basic * 7 + 1) / 2,
-            Motion::ThunderSlam if player => (basic * 14 + 2) / 5,
-            Motion::Sanctuary if player => basic * 3,
+            Motion::GravityWell if player => basic * 2,
+            Motion::ThunderSlam if player => (basic * 13 + 5) / 10,
+            Motion::Sanctuary if player => (basic * 9 + 2) / 5,
+            Motion::ArrowRain if player => (basic * 13 + 5) / 10,
             motion if motion.is_super() => basic + 8,
             _ => basic,
         };
@@ -537,11 +550,9 @@ mod tests {
     #[test]
     fn swordsman_skills_balance_control_and_burst_with_consistent_critical_rounding() {
         let mut rng = StdRng::seed_from_u64(0);
-        for (strength, rising, rising_critical, whirlwind, whirlwind_critical) in [
-            (6, 9, 15, 16, 25),
-            (9, 14, 22, 25, 39),
-            (30, 52, 79, 88, 133),
-        ] {
+        for (strength, rising, rising_critical, whirlwind, whirlwind_critical) in
+            [(6, 9, 15, 7, 12), (9, 14, 22, 12, 19), (30, 52, 79, 43, 66)]
+        {
             let mut attacker = super::super::Actor::with_roll(
                 1,
                 Role::Swordsman,
@@ -576,11 +587,35 @@ mod tests {
     }
 
     #[test]
+    fn default_supers_leave_full_health_ordinary_enemies_alive_even_on_critical_hits() {
+        let mut rng = StdRng::seed_from_u64(0);
+        for role in Role::ALL {
+            let mut actor = super::super::Actor::new_player(1, role, 0., 0.);
+            actor.motion = role.super_move();
+            for target in [Role::Swordsman, Role::Mage, Role::Monk, Role::Saint] {
+                for chance in [0., 1.] {
+                    let mut damage = AttackDamage::technique(&actor, 0);
+                    damage.critical_chance = chance;
+                    let DamageRoll::Hit { amount, .. } =
+                        damage.resolve(target.attributes(), None, &mut rng)
+                    else {
+                        panic!("no evasion was requested");
+                    };
+                    assert!(
+                        amount > 1 && amount < 14,
+                        "{role:?} vs {target:?}: {amount}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn class_supers_have_distinct_power_without_changing_enemy_damage() {
         for (role, ultimate, super_move) in [
-            (Role::Mage, 12, 14),
-            (Role::Monk, 21, 20),
-            (Role::Saint, 15, 15),
+            (Role::Mage, 12, 8),
+            (Role::Monk, 21, 9),
+            (Role::Saint, 15, 9),
         ] {
             let mut actor = super::super::Actor::new_player(1, role, 0., 0.);
             actor.motion = Motion::Ultimate;

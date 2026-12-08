@@ -69,6 +69,7 @@ pub(crate) const COMBO_FOLLOW_SPEED: f32 = 0.9;
 const AIR_BOLT_FLIGHT: f32 = 18.;
 const COMBO_BOLT_SPEED: f32 = 440.;
 const COMBO_LINK_TICKS: u64 = 3;
+pub(crate) const LASER_CANNON_FRAMES: [u16; 8] = [65, 70, 75, 75, 95, 95, 90, 100];
 pub(crate) const RISING_SLASH_TIME_SCALE: f32 = 1.5;
 pub(crate) const RISING_SLASH_FRAMES: [u16; 4] = [60, 100, 140, 120];
 const LIFT_MS: f32 = 365. * 1.15;
@@ -80,16 +81,24 @@ pub enum Role {
     Mage,
     Monk,
     Saint,
+    Archer,
 }
 
 impl Role {
-    pub const ALL: [Self; 4] = [Self::Swordsman, Self::Mage, Self::Monk, Self::Saint];
+    pub const ALL: [Self; 5] = [
+        Self::Swordsman,
+        Self::Mage,
+        Self::Monk,
+        Self::Saint,
+        Self::Archer,
+    ];
     pub fn super_move(self) -> Motion {
         match self {
             Self::Swordsman => Motion::Whirlwind,
             Self::Mage => Motion::GravityWell,
             Self::Monk => Motion::ThunderSlam,
             Self::Saint => Motion::Sanctuary,
+            Self::Archer => Motion::ArrowRain,
         }
     }
 }
@@ -172,6 +181,7 @@ pub enum Motion {
     GravityWell,
     ThunderSlam,
     Sanctuary,
+    ArrowRain,
     DashAttack,
     DashVertical,
     DashLift,
@@ -234,16 +244,27 @@ impl Motion {
         }
     }
 
+    fn ground_radius_scale(self, pose: usize) -> f32 {
+        if self == Self::ThunderSlam {
+            match pose {
+                0..=5 => 1.,
+                6..=7 => 1.3,
+                _ => 1.6,
+            }
+        } else {
+            1.
+        }
+    }
+
     fn lifts(self) -> bool {
         matches!(self, Self::AttackLift | Self::DashLift | Self::Launch)
     }
 
     fn projectile(self, role: Role) -> bool {
-        role == Role::Mage
-            && (matches!(
-                self,
-                Self::Attack | Self::AttackVertical | Self::AttackLift | Self::Ultimate
-            ) || self.air_strike())
+        (role == Role::Mage
+            && (matches!(self, Self::Attack | Self::AttackVertical | Self::AttackLift)
+                || self.air_strike()))
+            || (role == Role::Archer && (self.basic_attack() || self == Self::Launch))
     }
 
     fn can_escape(self) -> bool {
@@ -253,7 +274,11 @@ impl Motion {
     fn is_super(self) -> bool {
         matches!(
             self,
-            Self::Whirlwind | Self::GravityWell | Self::ThunderSlam | Self::Sanctuary
+            Self::Whirlwind
+                | Self::GravityWell
+                | Self::ThunderSlam
+                | Self::Sanctuary
+                | Self::ArrowRain
         )
     }
 
@@ -261,8 +286,8 @@ impl Motion {
         // Source sprite poses and timing match the three GroundSuperAction implementations.
         let (rx, ry, strike, fade, frames) = match self {
             Self::GravityWell => (
-                60.,
-                42.,
+                57.6,
+                38.4,
                 6,
                 8,
                 &[
@@ -281,8 +306,28 @@ impl Motion {
                 ],
             ),
             Self::ThunderSlam => (
-                72.,
-                48.,
+                57.6,
+                38.4,
+                4,
+                10,
+                &[
+                    (0, 75),
+                    (1, 80),
+                    (2, 85),
+                    (3, 90),
+                    (5, 70),
+                    (5, 70),
+                    (5, 85),
+                    (6, 85),
+                    (6, 100),
+                    (6, 100),
+                    (7, 120),
+                    (0, 160),
+                ],
+            ),
+            Self::ArrowRain => (
+                90.,
+                55.,
                 4,
                 9,
                 &[
@@ -290,19 +335,19 @@ impl Motion {
                     (1, 80),
                     (2, 85),
                     (3, 90),
-                    (5, 70),
-                    (5, 60),
-                    (5, 60),
-                    (6, 65),
-                    (6, 65),
-                    (7, 70),
-                    (7, 75),
-                    (0, 95),
+                    (4, 85),
+                    (5, 85),
+                    (5, 85),
+                    (6, 85),
+                    (6, 85),
+                    (7, 85),
+                    (7, 90),
+                    (0, 100),
                 ],
             ),
             Self::Sanctuary => (
-                66.,
-                46.,
+                56.,
+                40.,
                 4,
                 7,
                 &[
@@ -328,6 +373,9 @@ impl Motion {
             strike,
             fade,
             frames,
+            beam_length: if self == Self::GravityWell { 92.16 } else { 0. },
+            beam_y_length: if self == Self::GravityWell { 61.44 } else { 0. },
+            beam_half_width: if self == Self::GravityWell { 12. } else { 0. },
         })
     }
 }
@@ -338,6 +386,22 @@ pub struct GroundSuper {
     pub strike: usize,
     pub fade: usize,
     pub frames: &'static [(usize, u16)],
+    pub beam_length: f32,
+    pub beam_y_length: f32,
+    pub beam_half_width: f32,
+}
+
+impl GroundSuper {
+    fn contains_circle(&self, dx: f32, dy: f32) -> bool {
+        (dx / self.rx).powi(2) + (dy / self.ry).powi(2) <= 1.
+    }
+
+    fn contains(&self, dx: f32, dy: f32) -> bool {
+        self.contains_circle(dx, dy)
+            || (self.beam_length > 0.
+                && ((dx.abs() <= self.beam_length && dy.abs() <= self.beam_half_width)
+                    || (dy.abs() <= self.beam_y_length && dx.abs() <= self.beam_half_width)))
+    }
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -366,6 +430,7 @@ enum Impact {
     Technique {
         direction: Direction,
         chain: Option<(u32, u32)>,
+        basic: bool,
         lift: bool,
         shove: Option<f32>,
     },
@@ -500,6 +565,7 @@ pub struct Actor {
     #[serde(skip_serializing_if = "Option::is_none")]
     pvp_score: Option<PvpScore>,
     ultimate_ms: u32,
+    protection_ms: u32,
     roll_ms: u32,
     super_ms: u32,
     launch_cooldown_ms: u32,
@@ -553,6 +619,8 @@ pub struct Actor {
     #[serde(skip)]
     last_chain: Option<(u32, u32)>,
     #[serde(skip)]
+    basic_hits: u8,
+    #[serde(skip)]
     rest: f32,
     impulse: (f32, f32),
     #[serde(skip)]
@@ -573,7 +641,7 @@ impl Serialize for Actor {
 
 impl Actor {
     fn visible_immunity(&self) -> bool {
-        self.immune || self.surge_active()
+        self.immune || self.surge_active() || self.protection_ms > 0
     }
 
     fn visible_hp(&self) -> u16 {
@@ -674,6 +742,7 @@ impl Actor {
             surge: None,
             pvp_score: None,
             ultimate_ms: 0,
+            protection_ms: 0,
             roll_ms: 0,
             super_ms: 0,
             launch_cooldown_ms: 0,
@@ -708,6 +777,7 @@ impl Actor {
             combo: None,
             combo_serial: 0,
             last_chain: None,
+            basic_hits: 0,
             rest: 650.,
             impulse: (0., 0.),
             dodge_until: 0,
@@ -727,7 +797,15 @@ impl Actor {
         self.motion_ms = 0.;
         self.pose = 0;
         let ground = motion.ground_super().is_some();
-        self.cast_center = ground.then_some([self.x.round(), self.y.round()]);
+        self.cast_center = ground.then(|| {
+            let (dx, dy) = self.direction.vector();
+            let offset = if motion == Motion::ArrowRain {
+                130. * self.attack_scale() * PLAYER_ATTACK_RANGE_SCALE
+            } else {
+                0.
+            };
+            [self.x.round() + dx * offset, self.y.round() + dy * offset]
+        });
         self.immune = motion.is_super() || matches!(motion, Motion::Ultimate | Motion::Roll);
         self.cast_spread = false;
         self.contacts.clear();
@@ -784,6 +862,13 @@ impl Actor {
             Action::Ultimate
                 if free && self.ultimate_ms == 0 && self.spend_mana(SKILL_MANA_COSTS.ultimate) =>
             {
+                if self.role == Role::Saint {
+                    self.ultimate_ms = 6000;
+                    self.protection_ms = 2000;
+                    self.impulse = (0., 0.);
+                    self.flash = 0.;
+                    return;
+                }
                 self.ultimate_ms = 2000;
                 Motion::Ultimate
             }
@@ -892,7 +977,7 @@ impl Actor {
         if self.hp == 0 {
             return;
         }
-        let amount = (self.max_hp / 10)
+        let amount = (self.max_hp / 5)
             .saturating_mul(casts)
             .min(self.max_hp - self.hp);
         if amount > 0 {
@@ -901,8 +986,8 @@ impl Actor {
         }
     }
 
-    fn rising_slash(&self) -> bool {
-        self.role == Role::Swordsman && self.motion == Motion::Ultimate
+    fn rising_strike(&self) -> bool {
+        matches!(self.role, Role::Swordsman | Role::Monk) && self.motion == Motion::Ultimate
     }
 
     fn step(
@@ -937,6 +1022,7 @@ impl Actor {
         self.flash = (self.flash - STEP).max(0.);
         self.rest = (self.rest - STEP).max(0.);
         self.ultimate_ms = self.ultimate_ms.saturating_sub(STEP.round() as u32);
+        self.protection_ms = self.protection_ms.saturating_sub(STEP.round() as u32);
         self.roll_ms = self.roll_ms.saturating_sub(STEP.round() as u32);
         self.super_ms = self.super_ms.saturating_sub(STEP.round() as u32);
         self.launch_cooldown_ms = self.launch_cooldown_ms.saturating_sub(STEP.round() as u32);
@@ -982,7 +1068,7 @@ impl Actor {
         {
             self.direction = steer;
         }
-        let rising = self.rising_slash()
+        let rising = self.rising_strike()
             && self.motion_ms >= 60. * 1.15 * RISING_SLASH_TIME_SCALE
             && self.motion_ms < 180. * 1.15 * RISING_SLASH_TIME_SCALE;
         let walking = if rising {
@@ -1109,6 +1195,9 @@ impl Actor {
     }
 
     fn can_take_damage(&self, impact: Impact, tick: u64) -> bool {
+        if self.protection_ms > 0 {
+            return false;
+        }
         if matches!(impact, Impact::Seal(_)) {
             return self.hp > 0 && self.motion != Motion::Roll;
         }
@@ -1145,10 +1234,24 @@ impl Actor {
         if guardian && previous_hp > self.max_hp / 2 && self.hp <= self.max_hp / 2 {
             self.pattern = 0;
         }
+        let basic = matches!(
+            impact,
+            Impact::Normal(_) | Impact::Technique { basic: true, .. }
+        );
+        if basic {
+            self.basic_hits += 1;
+        }
+        let basic_knockback = basic && self.basic_hits >= 3;
         let super_hit = matches!(impact, Impact::Super { .. });
+        if basic_knockback || super_hit || matches!(impact, Impact::Technique { lift: true, .. }) {
+            self.basic_hits = 0;
+        }
         let grounded = self.jump_ms.is_none();
         let casting = guardian && self.motion.warning().is_some();
-        let stagger = amount > 1 && grounded && !casting && (!player || tick >= self.stagger_until);
+        let stagger = amount > 1
+            && grounded
+            && !casting
+            && (!player || tick >= self.stagger_until || basic_knockback);
         if self.hp == 0 {
             self.start(Motion::Down, self.direction);
             self.defeated_at = tick;
@@ -1159,7 +1262,7 @@ impl Actor {
         } else if stagger {
             let lifted =
                 !self.knockback_immune && matches!(impact, Impact::Technique { lift: true, .. });
-            let reaction = if !self.knockback_immune && (super_hit || lifted) {
+            let reaction = if !self.knockback_immune && (super_hit || lifted || basic_knockback) {
                 Motion::Knockback
             } else {
                 Motion::Hit
@@ -1178,16 +1281,26 @@ impl Actor {
             self.impulse = match impact {
                 Impact::Normal(direction) | Impact::Storm(direction) | Impact::Seal(direction) => {
                     let (dx, dy) = direction.vector();
-                    let strength = if player { 3. } else { 5.5 };
+                    let strength = if basic_knockback {
+                        11.
+                    } else if player {
+                        3.
+                    } else {
+                        5.5
+                    };
                     (dx * strength, dy * strength)
                 }
                 Impact::Technique {
                     direction, shove, ..
                 } => {
                     let (dx, dy) = direction.vector();
-                    let strength = shove.map_or(if player { 3. } else { 5.5 }, |distance| {
-                        distance * (1. - 0.66)
-                    });
+                    let strength = if basic_knockback {
+                        11.
+                    } else {
+                        shove.map_or(if player { 3. } else { 5.5 }, |distance| {
+                            distance * (1. - 0.66)
+                        })
+                    };
                     (dx * strength, dy * strength)
                 }
                 Impact::Super {
@@ -1239,6 +1352,7 @@ struct Shot {
     vy: f32,
     direction: Direction,
     motion: Motion,
+    role: Role,
     width: f32,
     height: f32,
     angle: f32,
@@ -1508,6 +1622,9 @@ impl World {
         actor.name = Some(character.name.clone());
         actor.combat_chances = self.settings.combat;
         actor.inventory = self.scenario.as_ref().map(|_| Inventory::default());
+        if self.mode != RoomMode::Scenario {
+            actor.surge = None;
+        }
         if self.mode == RoomMode::Pvp {
             actor.pvp_score = Some(PvpScore::default());
             actor.surge = None;
@@ -1576,7 +1693,9 @@ impl World {
                 actor.input = direction;
                 actor.input_until = self.tick + 30;
                 if let Some(action) = action {
-                    actor.accept_action(action, direction, self.tick);
+                    if self.mode == RoomMode::Scenario || !matches!(action, Action::Transform) {
+                        actor.accept_action(action, direction, self.tick);
+                    }
                 }
             }
             Command::Role { role }
@@ -1815,7 +1934,7 @@ impl World {
                 let (dx, dy) = (target.x - enemy.x, target.y - enemy.y);
                 let direct = Direction::toward(dx, dy);
                 let range = match enemy.role {
-                    Role::Mage => 66.,
+                    Role::Mage | Role::Archer => 66.,
                     Role::Monk => 19.,
                     _ => 24.,
                 };
@@ -1869,7 +1988,9 @@ impl World {
                 .projectile_casts
                 .get_mut(&shot.cast)
                 .expect("projectile has a cast");
-            let bolt_motion = if matches!(
+            let bolt_motion = if shot.role == Role::Archer {
+                Motion::Attack
+            } else if matches!(
                 shot.motion,
                 Motion::AttackVertical
                     | Motion::AttackLift
@@ -1881,7 +2002,15 @@ impl World {
                 Motion::Attack
             };
             let (_, mask) = assets
-                .clip(Role::Mage, shot.direction, bolt_motion)
+                .clip(
+                    if shot.motion == Motion::EnemyVolley {
+                        Role::Mage
+                    } else {
+                        shot.role
+                    },
+                    shot.direction,
+                    bolt_motion,
+                )
                 .attack_peak()
                 .expect("mage projectile has a rendered mask");
             let step = (shot.vx.hypot(shot.vy) * STEP / 1000.).min(shot.left);
@@ -1917,6 +2046,7 @@ impl World {
                     let impact = Impact::Technique {
                         direction: Direction::toward(shot.vx, shot.vy),
                         chain: cast.chain,
+                        basic: shot.motion.basic_attack(),
                         lift: shot.motion.lifts(),
                         shove: shot.motion.combo_next().is_some().then_some(0.),
                     };
@@ -2002,6 +2132,7 @@ impl World {
                 let impact = Impact::Technique {
                     direction: Direction::toward(victim.x - x, victim.y - 16. - y),
                     chain: cast.chain,
+                    basic: false,
                     lift: false,
                     shove: Some(24.),
                 };
@@ -2105,7 +2236,7 @@ impl World {
             enemy.hp > 0 || self.tick < enemy.defeated_at + 32
         });
         self.scoring.advance(self.tick, kills);
-        if experience > 0 {
+        if experience > 0 && self.mode == RoomMode::Scenario {
             for actor in self.players.values_mut() {
                 actor.grant_experience(experience);
             }
@@ -2226,9 +2357,13 @@ impl AttackFrame<'_> {
             return AttackOutcome::default();
         }
         if let Some(mut spec) = actor.motion.ground_super() {
-            let scale = actor.attack_scale() * range_scale;
+            let scale =
+                actor.attack_scale() * range_scale * actor.motion.ground_radius_scale(actor.pose);
             spec.rx *= scale;
             spec.ry *= scale;
+            spec.beam_length *= scale;
+            spec.beam_y_length *= scale;
+            spec.beam_half_width *= scale;
             let sanctuary = player
                 && actor.motion == Motion::Sanctuary
                 && !actor.launched
@@ -2240,10 +2375,50 @@ impl AttackFrame<'_> {
             {
                 let [x, y] = actor.cast_center.expect("ground ability has a center");
                 strike_targets(actor, targets, tick, |target| {
-                    ((target.x - x) / spec.rx).powi(2) + ((target.y - y) / spec.ry).powi(2) <= 1.
+                    spec.contains(target.x - x, target.y - y)
                 });
             }
             return AttackOutcome { defeats, sanctuary };
+        }
+        if matches!(actor.role, Role::Mage | Role::Archer) && actor.motion == Motion::Ultimate {
+            if !(4..7).contains(&actor.pose) {
+                return AttackOutcome::default();
+            }
+            let beam = combat::DirectedStrike::new(actor, actor.attack_scale() * range_scale);
+            let damage = AttackDamage::technique(actor, tick);
+            let mut defeats = 0;
+            for victim in victims.values_mut().filter(|victim| {
+                victim.hp > 0 && victim.elevation < 15. && beam.contains(victim.x, victim.y)
+            }) {
+                if actor.contacts.contains(&victim.id) {
+                    continue;
+                }
+                let impact = Impact::Technique {
+                    direction: actor.direction,
+                    chain: None,
+                    basic: false,
+                    lift: false,
+                    shove: Some(32.),
+                };
+                let contact = victim.receive_attack(damage, impact, tick, self.rng);
+                if !matches!(contact, ContactResult::Blocked) {
+                    actor.contacts.insert(victim.id);
+                }
+                if let ContactResult::Hit { critical } = contact {
+                    actor.confirm_hit(tick, critical);
+                    actor.landed_hits += 1;
+                    defeats += u32::from(victim.hp == 0);
+                }
+            }
+            if let Some(targets) = targets {
+                strike_targets(actor, targets, tick, |target| {
+                    beam.contains(target.x, target.y)
+                });
+            }
+            return AttackOutcome {
+                defeats,
+                sanctuary: false,
+            };
         }
         let clip = assets.clip(actor.role, actor.direction, actor.motion);
         let Some(hitbox) = clip.frames[actor.pose].hitbox else {
@@ -2286,7 +2461,9 @@ impl AttackFrame<'_> {
                     (thickness, length)
                 };
                 let launch_offset = 12.;
-                let base_flight = if player {
+                let base_flight = if actor.role == Role::Archer {
+                    170.
+                } else if player {
                     if ultimate { 150. } else { 90. }
                 } else if ultimate {
                     130.
@@ -2305,12 +2482,14 @@ impl AttackFrame<'_> {
                 } else {
                     (fixed_reach + base_flight) * basic_scale * actor.attack_scale() - fixed_reach
                 };
-                let speed =
-                    if air || matches!(actor.motion, Motion::AttackVertical | Motion::AttackLift) {
-                        COMBO_BOLT_SPEED
-                    } else {
-                        145.
-                    };
+                let speed = if actor.role == Role::Archer {
+                    400.
+                } else if air || matches!(actor.motion, Motion::AttackVertical | Motion::AttackLift)
+                {
+                    COMBO_BOLT_SPEED
+                } else {
+                    145.
+                };
                 let cast = *self.next_id;
                 let offsets = attack_offsets(actor.cast_spread);
                 self.projectile_casts.insert(
@@ -2336,6 +2515,7 @@ impl AttackFrame<'_> {
                         vy: dy * speed,
                         direction: actor.direction,
                         motion: actor.motion,
+                        role: actor.role,
                         width: width * range_scale,
                         height: height * range_scale,
                         angle: actor.direction.angle() + aim + offset,
@@ -2344,7 +2524,9 @@ impl AttackFrame<'_> {
                         player,
                         damage,
                         left: flight * range_scale,
-                        pierce: if player && !air {
+                        pierce: if actor.role == Role::Archer {
+                            1
+                        } else if player && !air {
                             if ultimate { 3 } else { 2 }
                         } else {
                             1
@@ -2366,7 +2548,7 @@ impl AttackFrame<'_> {
         }
         let effects = &effects[..offsets.len()];
         let shape = combat::StrikeShape::new(actor);
-        let rising = actor.rising_slash();
+        let rising = actor.rising_strike();
         let dash = actor.motion.dash_strike() || rising;
         let (trail_x, trail_y) = (-actor.vx * STEP / 2000., -actor.vy * STEP / 2000.);
         let mut hits: Vec<_> = victims
@@ -2406,6 +2588,7 @@ impl AttackFrame<'_> {
                         Direction::toward(victim.x - actor.x, victim.y - actor.y)
                     },
                     chain: actor.chain(),
+                    basic: actor.motion.basic_attack(),
                     lift: actor.motion.lifts() || rising,
                     shove: if actor.role == Role::Saint && actor.motion == Motion::Ultimate {
                         Some(29.)
@@ -2496,18 +2679,15 @@ fn ground_attack(
     layout: &ArenaLayout,
 ) -> u32 {
     let [x, y] = actor.cast_center.expect("ground ability has a center");
-    let in_range = |victim: &Actor| {
-        ((victim.x - x) / spec.rx).powi(2) + ((victim.y - y) / spec.ry).powi(2) <= 1.
-    };
+    let in_range = |victim: &Actor| spec.contains(victim.x - x, victim.y - y);
     if actor.motion == Motion::GravityWell && (2..spec.strike).contains(&actor.pose) {
-        for victim in victims
-            .values_mut()
-            .filter(|victim| victim.hp > 0 && in_range(victim))
-        {
+        for victim in victims.values_mut().filter(|victim| {
+            victim.hp > 0 && spec.contains_circle((victim.x - x) / 1.6, (victim.y - y) / 1.6)
+        }) {
             let (dx, dy) = (x - victim.x, y - victim.y);
             let distance = dx.hypot(dy);
             if distance > 8. {
-                let scale = (155. * STEP / 1000.).min(distance - 8.) / distance;
+                let scale = (300. * STEP / 1000.).min(distance - 8.) / distance;
                 let (before_x, before_y) = (victim.x, victim.y);
                 victim.translate(layout, dx * scale, dy * scale);
                 victim.vx += (victim.x - before_x) * 1000. / STEP;
@@ -3075,6 +3255,7 @@ mod tests {
             let (mut world, id) = training(role, 216.);
             world.targets.truncate(1);
             let actor = world.players.get_mut(&id).unwrap();
+            actor.surge = Some(Surge::default());
             actor.surge.as_mut().unwrap().until = 40;
             actor.growth_until = 40;
             input(&mut world, id, 1, None, Some(Action::Jump));
@@ -3214,45 +3395,47 @@ mod tests {
     }
 
     #[test]
-    fn swordsman_rising_slash_advances_and_launches_every_target_once() {
-        let (mut world, id) = training(Role::Swordsman, 216.);
-        world.targets.clear();
-        let mut victims = Vec::new();
-        for x in [238., 253., 270.] {
-            let enemy = world.id();
-            let mut target = Actor::new(enemy, Role::Swordsman, x, 211., 200);
-            target.speed = 0.;
-            target.rest = 10000.;
-            world.enemies.insert(enemy, target);
-            victims.push(enemy);
-        }
-        input(&mut world, id, 1, None, Some(Action::Ultimate));
-        let mut lifted = BTreeSet::new();
-        let mut hit_counts = [0; 3];
-        for _ in 0..30 {
-            let before: Vec<_> = victims.iter().map(|id| world.enemies[id].hp).collect();
-            world.step(assets());
-            for (index, &victim) in victims.iter().enumerate() {
-                hit_counts[index] += u8::from(world.enemies[&victim].hp < before[index]);
-                if world.enemies[&victim].elevation > 0. {
-                    lifted.insert(victim);
+    fn rising_strikes_advance_and_launch_every_target_once() {
+        for role in [Role::Swordsman, Role::Monk] {
+            let (mut world, id) = training(role, 216.);
+            world.targets.clear();
+            let mut victims = Vec::new();
+            for x in [238., 253., 270.] {
+                let enemy = world.id();
+                let mut target = Actor::new(enemy, Role::Swordsman, x, 211., 200);
+                target.speed = 0.;
+                target.rest = 10000.;
+                world.enemies.insert(enemy, target);
+                victims.push(enemy);
+            }
+            input(&mut world, id, 1, None, Some(Action::Ultimate));
+            let mut lifted = BTreeSet::new();
+            let mut hit_counts = [0; 3];
+            for _ in 0..30 {
+                let before: Vec<_> = victims.iter().map(|id| world.enemies[id].hp).collect();
+                world.step(assets());
+                for (index, &victim) in victims.iter().enumerate() {
+                    hit_counts[index] += u8::from(world.enemies[&victim].hp < before[index]);
+                    if world.enemies[&victim].elevation > 0. {
+                        lifted.insert(victim);
+                    }
                 }
             }
+            assert!((270. ..285.).contains(&world.players[&id].x));
+            assert_eq!(world.players[&id].motion, Motion::Idle);
+            assert_eq!(lifted.len(), victims.len());
+            for (victim, origin) in victims.iter().zip([238., 253., 270.]) {
+                assert!(world.enemies[victim].hp < 200);
+                assert!(world.enemies[victim].x > origin + 35.);
+            }
+            assert_eq!(hit_counts, [1, 1, 1]);
+            assert!(world.players[&id].ultimate_ms > 0);
+            assert!(world.shots.is_empty());
         }
-        assert!((270. ..285.).contains(&world.players[&id].x));
-        assert_eq!(world.players[&id].motion, Motion::Idle);
-        assert_eq!(lifted.len(), victims.len());
-        for (victim, origin) in victims.iter().zip([238., 253., 270.]) {
-            assert!(world.enemies[victim].hp < 200);
-            assert!(world.enemies[victim].x > origin + 35.);
-        }
-        assert_eq!(hit_counts, [1, 1, 1]);
-        assert!(world.players[&id].ultimate_ms > 0);
-        assert!(world.shots.is_empty());
     }
 
     #[test]
-    fn swordsman_whirlwind_delivers_one_stronger_burst_per_target() {
+    fn swordsman_whirlwind_delivers_one_reduced_burst_per_target() {
         let (mut world, id) = training(Role::Swordsman, 216.);
         world.targets.clear();
         let mut settings = world.settings;
@@ -3273,12 +3456,52 @@ mod tests {
             hits += u8::from(world.enemies[&enemy_id].hp < before);
         }
         assert_eq!(hits, 1);
-        assert_eq!(world.enemies[&enemy_id].hp, 184);
+        assert_eq!(world.enemies[&enemy_id].hp, 193);
+    }
+
+    #[test]
+    fn saint_protection_blocks_damage_for_two_seconds_while_allowing_movement_and_attacks() {
+        let (mut world, id) = training(Role::Saint, 216.);
+        world.targets.clear();
+        world.arena.layout.obstacles.clear();
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        let actor = &mut world.players.get_mut(&id).unwrap();
+        assert_eq!(actor.protection_ms, 2000);
+        assert_eq!(actor.ultimate_ms, 6000);
+        assert_eq!(actor.stats.as_ref().unwrap().mana().0, 84);
+        assert_eq!(actor.motion, Motion::Idle);
+        assert!(
+            serde_json::to_value(&actor).unwrap()["immune"]
+                .as_bool()
+                .unwrap()
+        );
+        for impact in [
+            Impact::Normal(Direction::West),
+            Impact::Storm(Direction::West),
+            Impact::Seal(Direction::West),
+        ] {
+            assert!(!actor.damage(20, impact, world.tick));
+        }
+        input(&mut world, id, 2, None, Some(Action::Attack));
+        assert_eq!(world.players[&id].motion, Motion::Attack);
+        input(&mut world, id, 3, Some(Direction::East), None);
+        for _ in 0..61 {
+            world.step(assets());
+        }
+        let actor = world.players.get_mut(&id).unwrap();
+        assert_eq!(actor.protection_ms, 0);
+        assert!(actor.x > 216.);
+        assert!(actor.ultimate_ms > 3000);
+        assert!(actor.damage(2, Impact::Normal(Direction::West), world.tick));
+        let hp = actor.hp;
+        input(&mut world, id, 4, None, Some(Action::Ultimate));
+        assert_eq!(world.players[&id].protection_ms, 0);
+        assert_eq!(world.players[&id].hp, hp);
     }
 
     #[test]
     fn other_roles_keep_stationary_ultimate_movement() {
-        for role in [Role::Mage, Role::Monk, Role::Saint] {
+        for role in [Role::Mage] {
             let (mut world, id) = training(role, 216.);
             input(
                 &mut world,
@@ -3315,10 +3538,52 @@ mod tests {
     }
 
     #[test]
+    fn every_class_is_knocked_back_on_every_third_basic_hit() {
+        for role in [Role::Swordsman, Role::Mage, Role::Monk, Role::Saint] {
+            for player in [false, true] {
+                for technique in [false, true] {
+                    let mut victim = if player {
+                        Actor::new_player(1, role, 250., 211.)
+                    } else {
+                        Actor::new(1, role, 250., 211., 200)
+                    };
+                    let impact = if technique {
+                        Impact::Technique {
+                            direction: Direction::East,
+                            chain: None,
+                            basic: true,
+                            lift: false,
+                            shove: Some(0.),
+                        }
+                    } else {
+                        Impact::Normal(Direction::East)
+                    };
+                    for hit in 1..=6 {
+                        // Keep stagger protection active to verify the third hit still pushes players.
+                        victim.stagger_until = 1000;
+                        assert!(victim.damage(2, impact, hit * 10));
+                        if hit % 3 == 0 {
+                            assert_eq!(victim.motion, Motion::Knockback);
+                            assert_eq!(victim.impulse, (11., 0.));
+                            assert_eq!(victim.basic_hits, 0);
+                        } else {
+                            assert_eq!(victim.basic_hits, (hit % 3) as u8);
+                            if !player {
+                                assert_eq!(victim.motion, Motion::Hit);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn boss_trait_blocks_knockback_and_launch_while_preserving_damage() {
         let launch = Impact::Technique {
             direction: Direction::East,
             chain: None,
+            basic: false,
             lift: true,
             shove: Some(32.),
         };
@@ -3358,9 +3623,28 @@ mod tests {
     }
 
     #[test]
+    fn transformation_is_exclusive_to_scenario_even_when_full_xp_is_forged() {
+        for mode in [RoomMode::Survival, RoomMode::Pvp, RoomMode::Scenario] {
+            let mut world = World::for_mode(mode);
+            let id = world.join("변신 모드 검증");
+            let actor = world.players.get_mut(&id).unwrap();
+            assert_eq!(actor.surge.is_some(), mode == RoomMode::Scenario);
+            actor.surge = Some(Surge::default());
+            actor.grant_experience(100);
+            input(&mut world, id, 1, None, Some(Action::Transform));
+            assert_eq!(
+                world.players[&id].surge_active(),
+                mode == RoomMode::Scenario
+            );
+        }
+    }
+
+    #[test]
     fn mixed_defeats_award_experience_once_and_surge_expires_without_free_healing() {
         let (mut world, id) = training(Role::Swordsman, 216.);
+        world.mode = RoomMode::Scenario;
         let actor = world.players.get_mut(&id).unwrap();
+        actor.surge = Some(Surge::default());
         actor.hp = 125;
         assert!(actor.spend_mana(36));
         let speed = actor.speed;
@@ -3419,7 +3703,7 @@ mod tests {
         for (role, x, target_x, action) in [
             (Role::Swordsman, 217., 300., Action::Attack),
             (Role::Mage, 55., 280., Action::Attack),
-            (Role::Monk, 216., 320., Action::Super),
+            (Role::Monk, 216., 360., Action::Super),
         ] {
             let (mut world, id) = training(role, x);
             world.targets[0].x = target_x;
@@ -3429,7 +3713,9 @@ mod tests {
                 world.step(assets());
                 assert_eq!(world.targets[0].flash, 0., "{role:?} reached without surge");
             }
+            world.mode = RoomMode::Scenario;
             let actor = world.players.get_mut(&id).unwrap();
+            actor.surge = Some(Surge::default());
             actor.super_ms = 0;
             actor.grant_experience(100);
             input(&mut world, id, 2, None, Some(Action::Transform));
@@ -3531,11 +3817,11 @@ mod tests {
     }
 
     #[test]
-    fn player_ground_super_uses_the_reduced_radius() {
+    fn monk_first_wave_uses_the_reduced_radius() {
         let (mut world, id) = training(Role::Monk, 216.);
         world.targets[0].x = 278.;
         world.targets[1] = TrainingTarget {
-            x: 267.,
+            x: 262.,
             y: 211.,
             flash: 0.,
         };
@@ -4037,7 +4323,7 @@ mod tests {
     }
 
     #[test]
-    fn overlapping_hits_deal_damage_without_refreshing_hitstun() {
+    fn overlapping_hits_preserve_hitstun_until_the_third_basic_hit() {
         let mut world = World::new();
         world.enemies.clear();
         let id = world.join("테스트");
@@ -4059,7 +4345,9 @@ mod tests {
         assert_eq!(actor.motion, Motion::Walk);
         assert!(actor.damage(10, incoming, world.tick));
         assert_eq!(actor.hp, 170);
-        assert_eq!(actor.motion, Motion::Walk);
+        assert_eq!(actor.motion, Motion::Knockback);
+        assert_eq!(actor.motion_ms, 0.);
+        assert_eq!(actor.impulse, (11., 0.));
         let x = actor.x;
         world.step(assets());
         assert!(world.players[&id].x > x);
@@ -4101,7 +4389,7 @@ mod tests {
         world.command(id, Command::Role { role: Role::Monk });
         let left = world.id();
         let right = world.id();
-        for (enemy_id, x, hp) in [(left, 194., 10), (right, 240., 60)] {
+        for (enemy_id, x, hp) in [(left, 194., 1), (right, 240., 60)] {
             let mut actor = Actor::new(enemy_id, Role::Swordsman, x, 211., hp);
             actor.speed = 0.;
             actor.rest = 10000.;
@@ -4121,11 +4409,142 @@ mod tests {
     }
 
     #[test]
+    fn monk_super_expands_through_three_stages_and_hits_each_enemy_once() {
+        let (mut world, id) = training(Role::Monk, 216.);
+        world.targets.clear();
+        world.pickup = None;
+        let mut victims = Vec::new();
+        for distance in [35., 58., 72., 85.] {
+            let victim = world.id();
+            let mut enemy = Actor::new(victim, Role::Swordsman, 216. + distance, 211., 200);
+            enemy.speed = 0.;
+            enemy.rest = 10000.;
+            world.enemies.insert(victim, enemy);
+            victims.push(victim);
+        }
+        input(&mut world, id, 1, None, Some(Action::Super));
+        let mut stages = [0; 4];
+        let mut hits = [0; 4];
+        for _ in 0..42 {
+            let health: Vec<_> = victims
+                .iter()
+                .map(|victim| world.enemies[victim].hp)
+                .collect();
+            world.step(assets());
+            for (index, victim) in victims.iter().enumerate() {
+                if world.enemies[victim].hp < health[index] {
+                    hits[index] += 1;
+                    stages[index] = match world.players[&id].pose {
+                        4..=5 => 1,
+                        6..=7 => 2,
+                        8..=9 => 3,
+                        pose => panic!("unexpected damage pose {pose}"),
+                    };
+                }
+            }
+        }
+        assert_eq!(hits, [1, 1, 1, 0]);
+        assert_eq!(stages, [1, 2, 3, 0]);
+        assert_eq!(world.players[&id].motion, Motion::Idle);
+        assert!(!world.players[&id].immune);
+    }
+
+    #[test]
+    fn mage_gravity_field_pulls_distant_enemies_into_the_center_then_throws_them_out() {
+        let mut actor = Actor::new_player(1, Role::Mage, 216., 160.);
+        actor.start(Motion::GravityWell, Direction::East);
+        let mut spec = Motion::GravityWell.ground_super().unwrap();
+        spec.rx *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.ry *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.beam_length *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.beam_y_length *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.beam_half_width *= PLAYER_ATTACK_RANGE_SCALE;
+        let mut victims = BTreeMap::from([
+            (2, Actor::new(2, Role::Swordsman, 276., 180., 200)),
+            (3, Actor::new(3, Role::Swordsman, 296., 160., 200)),
+        ]);
+        let mut layout = ArenaLayout::random();
+        layout.obstacles.clear();
+        let mut rng = StdRng::seed_from_u64(42);
+        actor.pose = 2;
+        for tick in 1..=14 {
+            ground_attack(&mut actor, &mut victims, &spec, tick, &mut rng, &layout);
+        }
+        let victim = &victims[&2];
+        assert_eq!(victim.hp, 200, "pulling alone must not deal damage");
+        assert!((victim.x - actor.x).hypot(victim.y - actor.y) <= 8.01);
+        assert_eq!(victims[&3].x, 296., "outside the extended field");
+        actor.pose = spec.strike;
+        ground_attack(&mut actor, &mut victims, &spec, 20, &mut rng, &layout);
+        let victim = &victims[&2];
+        assert!(victim.hp < 200);
+        assert_eq!(victim.motion, Motion::Knockback);
+        assert!(
+            victim.impulse.0 > 0. && victim.impulse.1 > 0.,
+            "burst throws away from the center"
+        );
+        assert!((victim.impulse.0.hypot(victim.impulse.1) - SUPER_IMPULSE).abs() < 0.001);
+    }
+
+    #[test]
+    fn mage_super_keeps_its_circle_and_hits_once_along_four_compact_lasers() {
+        let mut actor = Actor::new_player(1, Role::Mage, 216., 160.);
+        actor.start(Motion::GravityWell, Direction::East);
+        let mut spec = Motion::GravityWell.ground_super().unwrap();
+        spec.rx *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.ry *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.beam_length *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.beam_y_length *= PLAYER_ATTACK_RANGE_SCALE;
+        spec.beam_half_width *= PLAYER_ATTACK_RANGE_SCALE;
+        let offsets = [
+            (0., 0., true),
+            (35., 20., true),
+            (70., 0., true),
+            (-70., 0., true),
+            (0., 48., true),
+            (0., -48., true),
+            (77., 9., true),
+            (79., 0., false),
+            (70., 12., false),
+            (60., 60., false),
+        ];
+        let mut victims = BTreeMap::new();
+        for (index, &(dx, dy, _)) in offsets.iter().enumerate() {
+            let id = index as u32 + 2;
+            victims.insert(
+                id,
+                Actor::new(id, Role::Swordsman, 216. + dx, 160. + dy, 200),
+            );
+        }
+        let mut layout = ArenaLayout::random();
+        layout.obstacles.clear();
+        let mut rng = StdRng::seed_from_u64(42);
+        actor.pose = 0;
+        ground_attack(&mut actor, &mut victims, &spec, 10, &mut rng, &layout);
+        assert!(victims.values().all(|victim| victim.hp == 200));
+        assert_eq!(
+            victims[&4].x, 286.,
+            "windup must not move targets before pulling starts"
+        );
+        actor.pose = spec.strike;
+        ground_attack(&mut actor, &mut victims, &spec, 20, &mut rng, &layout);
+        for (index, &(_, _, hit)) in offsets.iter().enumerate() {
+            assert_eq!(victims[&(index as u32 + 2)].hp < 200, hit, "target {index}");
+        }
+        let health: Vec<_> = victims.values().map(|victim| victim.hp).collect();
+        ground_attack(&mut actor, &mut victims, &spec, 30, &mut rng, &layout);
+        assert_eq!(
+            victims.values().map(|victim| victim.hp).collect::<Vec<_>>(),
+            health
+        );
+    }
+
+    #[test]
     fn ground_supers_hit_once_and_stay_local_to_the_cast_center() {
         for (role, motion, damage) in [
-            (Role::Mage, Motion::GravityWell, 12),
-            (Role::Monk, Motion::ThunderSlam, 18),
-            (Role::Saint, Motion::Sanctuary, 13),
+            (Role::Mage, Motion::GravityWell, 6),
+            (Role::Monk, Motion::ThunderSlam, 7),
+            (Role::Saint, Motion::Sanctuary, 7),
         ] {
             let mut world = World::new();
             world.enemies.clear();
@@ -4150,21 +4569,21 @@ mod tests {
             );
             assert_eq!(world.players[&id].motion, motion);
             assert!(world.players[&id].immune);
-            for _ in 0..25 {
+            for _ in 0..40 {
                 world.step(assets());
             }
             assert_eq!(world.enemies[&near].hp, 40 - damage);
             assert_eq!(world.enemies[&far].hp, 40);
             assert_eq!(
                 world.players[&id].hp,
-                if role == Role::Saint { 120 } else { 100 }
+                if role == Role::Saint { 140 } else { 100 }
             );
             assert!(!world.players[&id].immune);
         }
     }
 
     #[test]
-    fn sanctuary_heals_the_living_team_once_at_ten_percent_of_each_maximum() {
+    fn sanctuary_heals_the_living_team_once_at_twenty_percent_of_each_maximum() {
         let (mut world, saint) = training(Role::Saint, 216.);
         world.pickup = None;
         world.players.get_mut(&saint).unwrap().hp = 140;
@@ -4189,7 +4608,7 @@ mod tests {
         assert_eq!(world.players[&far].hp, 98);
         step_until(&mut world, |world| world.players[&far].hp > 98);
         let tick = world.tick;
-        for (id, hp) in [(saint, 160), (far, 128), (almost_full, 200)] {
+        for (id, hp) in [(saint, 180), (far, 158), (almost_full, 200)] {
             let ally = &world.players[&id];
             assert_eq!(ally.hp, hp);
             let heal = ally.sanctuary_heal.as_ref().unwrap();
@@ -4200,8 +4619,8 @@ mod tests {
         for _ in 0..28 {
             world.step(assets());
         }
-        assert_eq!(world.players[&saint].hp, 160);
-        assert_eq!(world.players[&far].hp, 128);
+        assert_eq!(world.players[&saint].hp, 180);
+        assert_eq!(world.players[&far].hp, 158);
     }
 
     #[test]
@@ -4296,7 +4715,7 @@ mod tests {
             world.players[&saint].sanctuary_heal.is_some()
         });
         let caster = &world.players[&saint];
-        assert_eq!(caster.hp, 130 + caster.max_hp / 10);
+        assert_eq!(caster.hp, 130 + caster.max_hp / 5);
         assert_eq!(world.players[&opponent].hp, 130);
         assert!(world.players[&opponent].sanctuary_heal.is_none());
     }
@@ -4500,41 +4919,119 @@ mod tests {
     }
 
     #[test]
-    fn mage_piercing_and_explosion_share_contacts_and_retire_the_cast() {
-        for ultimate in [false, true] {
-            let (mut world, id) = training(Role::Mage, 200.);
+    fn archer_basic_fires_three_physical_arrows_and_confirms_each_hit() {
+        let (mut world, id) = training(Role::Archer, 55.);
+        world.targets.clear();
+        world.pickup = None;
+        let mut settings = world.settings;
+        settings.combat.critical_per_luck = 0.;
+        world.set_settings(settings);
+        let victim = stationary_enemy(&mut world, 190., 211.);
+        input(&mut world, id, 1, None, Some(Action::Attack));
+        let mut hits = 0;
+        let mut arrows = 0;
+        for _ in 0..80 {
+            let hp = world.enemies[&victim].hp;
+            world.step(assets());
+            hits += u8::from(world.enemies[&victim].hp < hp);
+            arrows += world
+                .shots
+                .iter()
+                .filter(|shot| shot.role == Role::Archer)
+                .count();
+        }
+        assert!(arrows > 0);
+        assert_eq!(hits, 3);
+        assert_eq!(world.enemies[&victim].hp, 188);
+        assert_eq!(world.players[&id].hit_event, 3);
+        assert!(world.projectile_casts.is_empty());
+        assert!(world.spell_bursts.is_empty());
+    }
+
+    #[test]
+    fn archer_arrow_rain_reaches_farther_forward_and_hits_each_target_once() {
+        let (mut world, id) = training(Role::Archer, 216.);
+        world.targets.clear();
+        world.pickup = None;
+        let mut settings = world.settings;
+        settings.combat.critical_per_luck = 0.;
+        world.set_settings(settings);
+        let near = stationary_enemy(&mut world, 284., 211.);
+        let rear = stationary_enemy(&mut world, 216., 211.);
+        let extended = stationary_enemy(&mut world, 390., 211.);
+        let far = stationary_enemy(&mut world, 435., 211.);
+        input(&mut world, id, 1, None, Some(Action::Super));
+        assert_eq!(world.players[&id].motion, Motion::ArrowRain);
+        assert_eq!(world.players[&id].cast_center, Some([326.5, 211.]));
+        for _ in 0..42 {
+            world.step(assets());
+        }
+        assert_eq!(world.enemies[&near].hp, 194);
+        assert_eq!(world.enemies[&extended].hp, 194);
+        assert_eq!(world.enemies[&rear].hp, 200);
+        assert_eq!(world.enemies[&far].hp, 200);
+        assert_eq!(world.players[&id].stats.as_ref().unwrap().mana().0, 66);
+    }
+
+    #[test]
+    fn mage_basic_pierces_two_enemies_and_retires_the_cast() {
+        let (mut world, id) = training(Role::Mage, 200.);
+        world.targets.clear();
+        let mut settings = world.settings;
+        settings.combat.critical_per_luck = 0.;
+        world.set_settings(settings);
+        let first = stationary_enemy(&mut world, 250., 211.);
+        let second = stationary_enemy(&mut world, 280., 211.);
+        let third = stationary_enemy(&mut world, 310., 211.);
+        world
+            .players
+            .get_mut(&id)
+            .unwrap()
+            .start(Motion::Attack, Direction::East);
+        step_until(&mut world, |world| !world.shots.is_empty());
+        step_until(&mut world, |world| world.shots.is_empty());
+        assert_eq!(world.enemies[&first].hp, 198);
+        assert_eq!(world.enemies[&second].hp, 198);
+        assert_eq!(world.enemies[&third].hp, 200);
+        assert_eq!(world.players[&id].hit_event, 1);
+        assert!(world.projectile_casts.is_empty());
+        assert!(world.spell_bursts.is_empty());
+    }
+
+    #[test]
+    fn directed_spells_hit_forward_targets_once_without_splash_or_projectiles() {
+        for (role, range, damage) in [(Role::Mage, 306., 10), (Role::Archer, 255., 10)] {
+            let (mut world, id) = training(role, 55.);
             world.targets.clear();
             let mut settings = world.settings;
             settings.combat.critical_per_luck = 0.;
             world.set_settings(settings);
-            let first = stationary_enemy(&mut world, 250., 211.);
-            let second = stationary_enemy(&mut world, 280., 211.);
-            let third = stationary_enemy(&mut world, 310., 211.);
-            let splash = stationary_enemy(&mut world, 315., 235.);
-            let far = stationary_enemy(&mut world, 370., 250.);
-            world.players.get_mut(&id).unwrap().start(
-                if ultimate {
-                    Motion::Ultimate
-                } else {
-                    Motion::Attack
-                },
-                Direction::East,
-            );
-            step_until(&mut world, |world| !world.shots.is_empty());
-            step_until(&mut world, |world| world.shots.is_empty());
-            let damage = if ultimate { 10 } else { 2 };
-            for target in [first, second] {
-                assert_eq!(world.enemies[&target].hp, 200 - damage);
+            let mut victims = Vec::new();
+            for (x, y) in [
+                (100., 211.),
+                (55. + range * 0.5, 211.),
+                (55. + range - 5., 211.),
+                (55. + range + 10., 211.),
+                (220., 235.),
+                (40., 211.),
+            ] {
+                victims.push(stationary_enemy(&mut world, x, y));
             }
-            for target in [third, splash] {
-                assert_eq!(world.enemies[&target].hp, if ultimate { 190 } else { 200 });
-            }
-            assert_eq!(world.enemies[&far].hp, 200);
-            assert_eq!(world.players[&id].hit_event, 1);
-            assert!(world.projectile_casts.is_empty());
-            assert_eq!(world.spell_bursts.is_empty(), !ultimate);
-            for _ in 0..8 {
+            input(&mut world, id, 1, None, Some(Action::Ultimate));
+            let mut hits = [0; 6];
+            for _ in 0..30 {
+                let health: Vec<_> = victims.iter().map(|v| world.enemies[v].hp).collect();
                 world.step(assets());
+                for (index, victim) in victims.iter().enumerate() {
+                    hits[index] += u8::from(world.enemies[victim].hp < health[index]);
+                }
+                assert!(world.shots.is_empty());
+            }
+            assert_eq!(hits, [1, 1, 1, 0, 0, 0]);
+            assert_eq!(world.players[&id].x, 55.);
+            assert_eq!(world.players[&id].motion, Motion::Idle);
+            for victim in &victims[..3] {
+                assert_eq!(world.enemies[victim].hp, 200 - damage);
             }
             assert!(world.spell_bursts.is_empty());
         }
@@ -4601,7 +5098,7 @@ mod tests {
     }
 
     #[test]
-    fn saint_ultimate_hits_behind_but_monk_ultimate_keeps_a_safe_rear() {
+    fn saint_protection_and_monk_uppercut_do_not_hit_rear_targets() {
         for role in [Role::Monk, Role::Saint] {
             let (mut world, id) = training(role, 220.);
             world.targets.clear();
@@ -4614,17 +5111,17 @@ mod tests {
             for _ in 0..25 {
                 world.step(assets());
             }
-            assert_eq!(world.enemies[&rear].hp < 200, role == Role::Saint);
+            assert_eq!(world.enemies[&rear].hp < 200, false);
         }
     }
     #[test]
-    fn pvp_mage_piercing_and_splash_credit_each_knockout_once() {
+    fn pvp_mage_laser_credits_each_forward_knockout_once() {
         let mut world = World::for_mode(RoomMode::Pvp);
         world.arena.layout.obstacles.clear();
         let caster = world.join("마법사");
         world.command(caster, Command::Role { role: Role::Mage });
         let mut rivals = Vec::new();
-        for (x, y) in [(200., 211.), (230., 211.), (260., 211.), (265., 235.)] {
+        for (x, y) in [(200., 211.), (230., 211.), (260., 211.), (265., 211.)] {
             let id = world.join("상대");
             let actor = world.players.get_mut(&id).unwrap();
             (actor.x, actor.y, actor.hp) = (x, y, 1);
@@ -4638,8 +5135,12 @@ mod tests {
         let actor = world.players.get_mut(&caster).unwrap();
         (actor.x, actor.y) = (150., 211.);
         actor.start(Motion::Ultimate, Direction::East);
-        step_until(&mut world, |world| !world.shots.is_empty());
-        step_until(&mut world, |world| world.shots.is_empty());
+        step_until(&mut world, |world| {
+            world.players[&caster].pvp_score.unwrap().knockouts == 4
+        });
+        for _ in 0..8 {
+            world.step(assets());
+        }
         assert_eq!(world.players[&caster].pvp_score.unwrap().knockouts, 4);
         assert_eq!(world.players[&caster].hit_event, 1);
         assert_eq!(world.players[&caster].hp, world.players[&caster].max_hp);

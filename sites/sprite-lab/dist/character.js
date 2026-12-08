@@ -1,7 +1,7 @@
 const characterForm = document.querySelector("#character-form");
 const characterSubmit = characterForm.querySelector("button");
 const characterStatus = document.querySelector("#character-status");
-const roleNames = { swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자" };
+const roleNames = { swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자", archer: "궁수" };
 
 function showCharacterStatus(message = "") {
   characterStatus.textContent = message;

@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="네 직업의 탑뷰 캐릭터로 이동, 기본 공격, 필살기를 연습할 수 있는 플레이 화면">
+  <meta name="description" content="다섯 직업의 탑뷰 캐릭터로 이동, 기본 공격, 필살기를 연습할 수 있는 플레이 화면">
   <title>YulSol Battler · 캐릭터 조작</title>
   <link rel="stylesheet" href="gallery.css?v=5">
   <link rel="stylesheet" href="account.css?v=3">
   <link rel="stylesheet" href="play.css?v=25">
   <script src="account.js?v=6" defer></script>
-  <script src="action-ids.js?v=12" defer></script>
+  <script src="action-ids.js?v=13" defer></script>
   <script src="play-keys.js?v=8" defer></script>
   <script src="combat-pacing.js?v=11" defer></script>
-  <script src="attack-combos.js?v=12" defer></script>
-  <script src="combat-actions.js?v=26" defer></script>
+  <script src="attack-combos.js?v=13" defer></script>
+  <script src="combat-actions.js?v=37" defer></script>
   <script src="encounter-actions.js?v=9" defer></script>
   <script src="combat-audio.js?v=2" defer></script>
   <script src="facing-directions.js?v=1" defer></script>
@@ -22,11 +22,11 @@
   <script src="recovery-pickups.js?v=6" defer></script>
   <script src="attack-growth.js?v=3" defer></script>
   <script src="combat-growth.js?v=4" defer></script>
-  <script src="sprite-palettes.js?v=3" defer></script>
-  <script src="online-motion.js?v=21" defer></script>
+  <script src="sprite-palettes.js?v=4" defer></script>
+  <script src="online-motion.js?v=25" defer></script>
   <script src="scenario-view.js?v=7" defer></script>
-  <script src="mmo.js?v=43" defer></script>
-  <script src="play.js?v=84" defer></script>
+  <script src="mmo.js?v=46" defer></script>
+  <script src="play.js?v=91" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -120,7 +120,8 @@
             <button type="button" data-action="whirlwind" data-keybind="super" aria-keyshortcuts="D" disabled hidden>휠윈드 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
             <button type="button" data-action="gravityWell" data-keybind="super" aria-keyshortcuts="D" disabled hidden>중력 우물 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
             <button type="button" data-action="thunderSlam" data-keybind="super" aria-keyshortcuts="D" disabled hidden>천둥 강타 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
-            <button type="button" data-action="sanctuary" data-keybind="super" aria-keyshortcuts="D" disabled hidden>성역 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="arrowRain" data-keybind="super" aria-keyshortcuts="D" disabled hidden>화살비 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
+            <button type="button" data-action="sanctuary" data-keybind="super" aria-keyshortcuts="D" disabled hidden>심판의 성역 <kbd>D</kbd><span class="skill-cooldown" hidden></span></button>
             <button type="button" id="play-pause" data-keybind="pause" aria-keyshortcuts="Escape" aria-controls="play-paused" disabled>일시정지 <kbd>Esc</kbd></button>
             <button type="button" id="play-sound" aria-pressed="true">효과음 켜짐</button>
           </div>

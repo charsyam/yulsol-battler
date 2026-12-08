@@ -24,6 +24,7 @@ const enemyPalettes = [
 ];
 
 const outfitPixels = {
+  archer: (r,g,b) => g > r * 1.1 && g > b * 1.15,
   swordsman: (r, g, b) => r - g > 11 && r - b > 6 && g - b < 19 && r < 225,
   mage: (r, g, b) => b - g > 12 && b >= r - 4 && r - g > 5,
   monk: (r, g, b) => r > 34 && r < 214 && g >= r - 13 && g - b > 14,

@@ -4,7 +4,7 @@ const statFields = [
   ["luck", "행운", 0, 100], ["speed", "이동 속도", 10, 240],
   ["armor", "방어력", 0, 250], ["ward", "항마력", 0, 250],
 ];
-const adminRoles = { swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자" };
+const adminRoles = { swordsman: "검사", mage: "마법사", monk: "몽크", saint: "성자", archer: "궁수" };
 const statFormat = new Intl.NumberFormat("ko", { maximumFractionDigits: 2 });
 const adminErrors = {
   admin_required: "관리 페이지에 접근할 수 없습니다.",

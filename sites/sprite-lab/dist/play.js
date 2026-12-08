@@ -251,11 +251,12 @@ function paintTarget({ x, y, flash }) {
 }
 
 const profiles = {
+  archer: {str:6,int:2,luck:7,speed:92,mp:80,armor:1,ward:2,attack:1,ultimate:2,[ACTION.ARROW_RAIN]:1.3},
   swordsman: { str: 6, int: 2, luck: 5, speed: 83, mp: 72, armor: 2, ward: 2, attack: 1, ultimate: swordsmanSkillMultipliers[ACTION.ULTIMATE],
     [ACTION.WHIRLWIND]: swordsmanSkillMultipliers[ACTION.WHIRLWIND], [ACTION.DASH_ATTACK]: 1.2, [ACTION.AIR_ATTACK]: 1.25 },
-  mage: { str: 2, int: 4, luck: 6, speed: 80, mp: 112, armor: 1, ward: 3, attack: 1, ultimate: 3, [ACTION.GRAVITY_WELL]: 3.5 },
-  monk: { str: 7, int: 2, luck: 8, speed: 87, mp: 64, armor: 2, ward: 1, attack: 1, ultimate: 3, [ACTION.THUNDER_SLAM]: 2.8 },
-  saint: { str: 5, int: 5, luck: 4, speed: 81, mp: 96, armor: 3, ward: 4, attack: 1, ultimate: 3, [ACTION.SANCTUARY]: 3 },
+  mage: { str: 2, int: 4, luck: 6, speed: 80, mp: 112, armor: 1, ward: 3, attack: 1, ultimate: 3, [ACTION.GRAVITY_WELL]: 2 },
+  monk: { str: 7, int: 2, luck: 8, speed: 87, mp: 64, armor: 2, ward: 1, attack: 1, ultimate: 3, [ACTION.THUNDER_SLAM]: 1.3 },
+  saint: { str: 5, int: 5, luck: 4, speed: 81, mp: 96, armor: 3, ward: 4, attack: 1, ultimate: 3, [ACTION.SANCTUARY]: 1.8 },
 };
 const maxPlayerHP = 200;
 let activeCharacter;
@@ -353,6 +354,7 @@ let upgradeRewards = 0;
 let upgrades = {};
 
 const roleUpgrades = {
+  archer: ["쏟아지는 화살", "화살비 범위 12% 증가", "rain"],
   swordsman: ["회전 가속", "휠윈드 쿨타임 15% 감소", "whirlwind"],
   mage: ["중력 증폭", "중력 우물 흡인력 35% 증가", "pull"],
   monk: ["폭풍 확장", "천둥 강타 범위 18% 증가", "thunder"],
@@ -395,7 +397,7 @@ function createActor(role, position, maxHP) {
   return {
     role, ...position, maxHP, hp: maxHP, maxMP, mp: maxMP, stats: null, growthRank: 0,
     direction: "south", encounter: null, knockbackImmune: false, pattern: 0, palette: defaultPalette,
-    motion: ACTION.IDLE, pose: 0, time: 0, flash: 0, immune: 0, impact: null, retire: 0, lastHitChain: null,
+    motion: ACTION.IDLE, pose: 0, time: 0, flash: 0, immune: 0, impact: null, retire: 0, lastHitChain: null, basicHits: 0, protectionMs: 0,
     sequence: null, readyIn: 0, recoveryIn: 0, repathIn: 0, waypoint: null, air: null, elevation: 0, shove: null,
   };
 }
@@ -522,17 +524,29 @@ function risingSlashFrame(clip, pose) {
       paint.fillStyle = "#d5a46a";
       paint.fillRect(46, 24, 2, 8);
       paint.fillRect(45, 22, 4, 5);
-      paint.fillStyle = "#493a40";
-      paint.fillRect(46, 19, 2, 6);
-      paint.fillRect(43, 20, 8, 3);
-      paint.fillStyle = "#e6be65";
-      paint.fillRect(43, 20, 8, 1);
-      paint.fillStyle = "#526579";
-      paint.fillRect(45, 5, 4, 15);
-      paint.fillStyle = "#c8e0eb";
-      paint.fillRect(46, 5, 2, 15);
-      paint.fillStyle = "#f4fcff";
-      paint.fillRect(46, 4, 1, 14);
+      if (clip.risingStyle === "fist") {
+        paint.fillStyle = "#543526";
+        paint.fillRect(43, 16, 10, 11);
+        paint.fillStyle = "#e7b77d";
+        paint.fillRect(44, 17, 8, 8);
+        paint.fillStyle = "#fff0b5";
+        paint.fillRect(44, 17, 7, 2);
+        paint.fillStyle = "#a76d42";
+        paint.fillRect(46, 20, 1, 4);
+        paint.fillRect(49, 20, 1, 4);
+      } else {
+        paint.fillStyle = "#493a40";
+        paint.fillRect(46, 19, 2, 6);
+        paint.fillRect(43, 20, 8, 3);
+        paint.fillStyle = "#e6be65";
+        paint.fillRect(43, 20, 8, 1);
+        paint.fillStyle = "#526579";
+        paint.fillRect(45, 5, 4, 15);
+        paint.fillStyle = "#c8e0eb";
+        paint.fillRect(46, 5, 2, 15);
+        paint.fillStyle = "#f4fcff";
+        paint.fillRect(46, 4, 1, 14);
+      }
       paint.restore();
     }
     sheets.set(path, atlas);
@@ -803,7 +817,7 @@ function drawAttackHitbox(actor) {
 function mageShot(actor, motion, direction) {
   const clip = clipFor(actor, motion, direction);
   const peak = effectLayout(clip);
-  const bolt = clip.comboFx ? clip : clipFor(actor, ACTION.ATTACK, direction);
+  const bolt = actor.role === "archer" ? clipFor(actor,ACTION.ATTACK,direction) : clip.comboFx ? clip : clipFor(actor, ACTION.ATTACK, direction);
   const boltPeak = effectLayout(bolt);
   if (!peak?.mask.bounds || !boltPeak?.mask.bounds) return null;
   let release = peak.pose;
@@ -844,10 +858,10 @@ function mageShot(actor, motion, direction) {
     actor, motion, release, active: Boolean(best), dx, dy, angle,
     x: pivotX + dx * 12 * scale, y: pivotY + dy * 12 * scale,
     width: (sourceX ? length : thickness) * scale, height: (sourceX ? thickness : length) * scale,
-    remaining: (air ? airBoltFlight : ((12 + length / 2 + (owned ? (ultimate ? 150 : 90) : (ultimate ? 130 : 76)))
+    remaining: (air ? airBoltFlight : ((12 + length / 2 + (actor.role === "archer" ? 170 : owned ? (ultimate ? 150 : 90) : (ultimate ? 130 : 76)))
       * (owned && !ultimate ? 1.45 : 1) * (actor.surgeScale ?? 1) - 12 - length / 2)) * scale,
-    pierce: actor === player && !air ? (ultimate ? 3 : 2) : 1,
-    speed: air || comboSteps.get(motion)?.index > 0 ? comboBoltSpeed : 145,
+    pierce: actor.role === "archer" ? 1 : actor === player && !air ? (ultimate ? 3 : 2) : 1,
+    speed: actor.role === "archer" ? 400 : air || comboSteps.get(motion)?.index > 0 ? comboBoltSpeed : 145,
     path: boltPeak.path, source: boltPeak.mask, sourcePose: boltPeak.pose,
     burst: ultimate ? { path: peak.path, source: peak.mask, sourcePose: peak.pose } : null,
   };
@@ -977,7 +991,7 @@ function drawDamageNumbers() {
 function drawActor(actor) {
   const { sheet, pose } = visibleFrame(actor);
   const x = Math.round(actor.x);
-  const rising = actor.role === "swordsman" && actor.motion === ACTION.ULTIMATE;
+  const rising = ["swordsman", "monk"].includes(actor.role) && actor.motion === ACTION.ULTIMATE;
   const risingTime = actor.sequence?.elapsed ?? 0;
   const rise = rising ? risingSlashElevation(risingTime) : 0;
   const y = Math.round(actor.y);
@@ -1033,6 +1047,21 @@ function drawActor(actor) {
     drawSheet(sheet, pose, x, y - Math.round(visualElevation), actor);
   }
   ctx.globalAlpha = 1;
+  if (actor.protectionMs > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, y - 18, 19, 27, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffe7a92b";
+    ctx.fill();
+    ctx.strokeStyle = "#fff1ae";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#ffcf66";
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    fill(ctx, "#fff5c6", x - 1, y - 50, 3, 13);
+    fill(ctx, "#fff5c6", x - 5, y - 46, 11, 3);
+    ctx.restore();
+  }
   if (surged || invulnerable(actor)) {
     ctx.beginPath();
     ctx.ellipse(x, y - 16, 15, 19, 0, 0, Math.PI * 2);
@@ -1102,8 +1131,8 @@ function draw() {
   for (const shot of projectiles) {
     const x = Math.round(shot.x - shot.dx * 8);
     const y = Math.round(shot.y - shot.dy * 8);
-    fill(ctx, shot.volley ? "#acdfff" : "#ad89ec", x, y, 2, 2);
-    fill(ctx, shot.volley ? "#66aaca" : "#7151ac", x - shot.dx * 5, y - shot.dy * 5, 1, 1);
+    fill(ctx, shot.volley ? "#acdfff" : shot.actor?.role === "archer" ? "#e0d1ac" : "#ad89ec", x, y, 2, 2);
+    fill(ctx, shot.volley ? "#66aaca" : shot.actor?.role === "archer" ? "#8fa26c" : "#7151ac", x - shot.dx * 5, y - shot.dy * 5, 1, 1);
     if (shot.volley) {
       ctx.save();
       ctx.translate(shot.x, shot.y);
@@ -1378,7 +1407,7 @@ function finishBattle(message) {
 
 function invulnerable(actor) {
   if (onlineMode) return actor.onlineImmune;
-  return actor.sequence?.behavior.invulnerable(actor) ?? false;
+  return actor.protectionMs > 0 || (actor.sequence?.behavior.invulnerable(actor) ?? false);
 }
 
 function soundImpact(cast, critical = false) {
@@ -1476,10 +1505,10 @@ function damage(attacker, victim, motion, impact, travel, knockback, cast = atta
   const step = attacker === player ? comboSteps.get(motion) : undefined;
   const fast = Boolean(step?.air || step?.next);
   const shove = knockback ?? (step?.next ? 0 : heavy ? 17 : 11);
-  return applyDamage(attacker, victim, { amount, impact, travel, knockback: shove, cast, heavy, critical, fast });
+  return applyDamage(attacker, victim, { amount, impact, travel, knockback: shove, cast, heavy, critical, fast, basic: comboSteps.has(motion) });
 }
 
-function applyDamage(attacker, victim, { amount, impact, travel, knockback = 17, cast, heavy, critical, batch = false, fast = false }) {
+function applyDamage(attacker, victim, { amount, impact, travel, knockback = 17, cast, heavy, critical, batch = false, fast = false, basic = false }) {
   soundImpact(cast, critical);
   const previousHP = victim.hp;
   victim.hp = Math.max(0, victim.hp - amount);
@@ -1490,6 +1519,10 @@ function applyDamage(attacker, victim, { amount, impact, travel, knockback = 17,
   victim.lastHitChain = cast?.chain ?? null;
   if (!victim.hp && victim !== player) victim.retire = 1400;
   renderHP(victim);
+  if (basic) victim.basicHits = (victim.basicHits ?? 0) + 1;
+  const basicKnockback = basic && victim.basicHits >= 3;
+  if (basicKnockback || cast?.lift || !victim.hp) victim.basicHits = 0;
+  if (basicKnockback) knockback = Math.max(knockback, 32);
   const staysAirborne = victim === player && victim.hp > 0 && victim.air;
   const recoil = amount > 1 && !staysAirborne;
   const pushed = recoil && !victim.knockbackImmune;
@@ -1503,7 +1536,7 @@ function applyDamage(attacker, victim, { amount, impact, travel, knockback = 17,
     }
     victim.air = pushed && victim !== player && cast?.lift ? { ...cast.lift, elapsed: 0 } : null;
     victim.elevation = 0;
-    const reaction = pushed ? ACTION.KNOCKBACK : ACTION.HIT;
+    const reaction = pushed && (!basic || basicKnockback || cast?.lift) ? ACTION.KNOCKBACK : ACTION.HIT;
     startSequence(victim, victim.hp ? reaction : ACTION.DOWN, victim.direction);
     if (recoil && !fast) hitStop = Math.max(hitStop, heavy ? 86 : 48);
   }
@@ -1595,7 +1628,7 @@ function meleeHits(actor) {
     const knockback = actor.role === "saint" && actor.motion === ACTION.ULTIMATE ? 29
       : sequence.behavior.knockbackForHit(sequence.landedHits);
     if (damage(actor, victim, actor.motion, impact,
-      actor.role === "swordsman" && actor.motion === ACTION.ULTIMATE ? vectors[actor.direction] : undefined, knockback)) sequence.landedHits += 1;
+      ["swordsman", "monk"].includes(actor.role) && actor.motion === ACTION.ULTIMATE ? vectors[actor.direction] : undefined, knockback)) sequence.landedHits += 1;
   }
   if (actor !== player) return;
   for (const target of targets) {
@@ -1606,14 +1639,18 @@ function meleeHits(actor) {
   }
 }
 
-function insideGround(point, { x, y, rx, ry, dx, dy, from, to, halfWidth }) {
+function insideGround(point, area) {
+  const { x, y, rx, ry, dx, dy, from, to, halfWidth } = area;
   if (from !== undefined) {
     const px = point.x - x;
     const py = point.y - y;
     const forward = px * dx + py * dy;
     return forward >= from && forward <= to && Math.abs(px * dy - py * dx) <= halfWidth;
   }
-  return ((Math.round(point.x) - x) / rx) ** 2 + ((Math.round(point.y) - y) / ry) ** 2 <= 1;
+  const px = Math.round(point.x) - x, py = Math.round(point.y) - y;
+  return (px / rx) ** 2 + (py / ry) ** 2 <= 1
+    || (area.beamLength > 0 && ((Math.abs(px) <= area.beamLength && Math.abs(py) <= area.beamHalfWidth)
+      || (Math.abs(py) <= (area.beamVerticalLength ?? area.beamLength) && Math.abs(px) <= area.beamHalfWidth)));
 }
 
 function groundVictims(actor, area) {
@@ -1787,6 +1824,13 @@ function startSequence(actor, motion, direction, continuation) {
     refreshAttackButtons();
   } else if (encounterActions.has(motion)) {
     combatAudio.play(COMBAT_SOUND.WARNING);
+  }
+  if (behavior.instant) {
+    actor.sequence = null;
+    actor.motion = ACTION.IDLE;
+    actor.pose = 0;
+    actor.time = 0;
+    return;
   }
   behavior.frame(actionWorld, actor);
 }
@@ -2327,6 +2371,7 @@ function advanceBattle(elapsed) {
   for (const actor of actors) {
     actor.flash = Math.max(0, actor.flash - animationTime);
     actor.immune = Math.max(0, actor.immune - elapsed);
+    actor.protectionMs = Math.max(0, (actor.protectionMs ?? 0) - elapsed);
     actor.readyIn -= elapsed;
     actor.recoveryIn = Math.max(0, actor.recoveryIn - elapsed);
     actor.repathIn -= elapsed;

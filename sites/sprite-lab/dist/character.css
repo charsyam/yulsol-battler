@@ -5,7 +5,7 @@
 #character-name { width: 100%; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: .45rem; background: #302637; color: inherit; font: inherit; }
 #character-form fieldset { min-width: 0; margin: .5rem 0 0; padding: 0; border: 0; }
 #character-form legend { margin-bottom: .55rem; }
-.character-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.character-roles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
 .character-roles label { position: relative; display: grid; justify-items: center; gap: .2rem; padding: .55rem .25rem; border: 1px solid var(--line); border-radius: .5rem; background: #302637; cursor: pointer; }
 .character-roles label:has(:checked) { border-color: var(--accent); color: var(--accent); }
 .character-roles label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }

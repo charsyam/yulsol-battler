@@ -21,6 +21,7 @@ const ACTION = Object.freeze({
   THUNDER_SLAM: "thunderSlam",
   GRAVITY_WELL: "gravityWell",
   SANCTUARY: "sanctuary",
+  ARROW_RAIN: "arrowRain",
   ENEMY_CLEAVE: "enemyCleave",
   ENEMY_CHARGE: "enemyCharge",
   ENEMY_QUAKE: "enemyQuake",

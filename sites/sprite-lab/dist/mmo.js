@@ -124,7 +124,8 @@ class OnlineBattle {
         this.mode = message.mode;
         const scenario = this.mode === "scenario";
         const pvp = this.mode === "pvp";
-        this.transformButton.hidden = stormPickupStatus.hidden = pvp;
+        this.transformButton.hidden = !scenario;
+        stormPickupStatus.hidden = pvp;
         this.setPotionSlots(scenario);
         if (message.arena) installArena(message.arena, this.mode);
         if (scenario) {
@@ -335,6 +336,7 @@ class OnlineBattle {
     if (this.scenario) setOpenGates(this.scenario.stage);
     this.basicReachScale = world.basicReachScale ?? 1;
     this.playerAttackRangeScale = world.playerAttackRangeScale ?? 1;
+    this.prediction.playerAttackRangeScale = this.playerAttackRangeScale;
     const local = world.players[this.id];
     player.pathHint = local.pathHint;
     for (const [index, target] of (world.targets ?? []).entries()) targets[index].flash = target.flash;
@@ -425,7 +427,7 @@ class OnlineBattle {
   }
 
   canTransform(local) {
-    return Boolean(local?.hp && local.surge && !local.surge.until && local.surge.xp >= this.surgeGauge.max);
+    return Boolean(this.mode === "scenario" && local?.hp && local.surge && !local.surge.until && local.surge.xp >= this.surgeGauge.max);
   }
 
   renderScore(world, local) {
@@ -447,7 +449,9 @@ class OnlineBattle {
   }
 
   updateTransformControls(local, tick) {
-    const surge = local?.surge;
+    const surge = this.mode === "scenario" ? local?.surge : null;
+    this.transformButton.hidden = this.mode !== "scenario";
+    this.transformAnnouncement.hidden = this.mode !== "scenario";
     const remaining = Math.max(0, (surge?.until ?? 0) - tick);
     const active = remaining > 0;
     const ready = this.canTransform(local);
@@ -642,6 +646,7 @@ class OnlineBattle {
     actor.motion = view.motion;
     actor.rollProgress = Math.min(1, view.motionMs / rollTravelMs);
     actor.onlineImmune = view.immune;
+    actor.protectionMs = view.protectionMs ?? 0;
     const surged = (view.surgeMs ?? ((view.surge?.until ?? 0) - tick)) > 0;
     actor.surgeScale = surged ? this.prediction.surgeMultiplier : 1;
     const clip = clipFor(actor);
@@ -705,7 +710,7 @@ class OnlineBattle {
       const view = this.sample(from && { view: from, tick: previous.world.tick },
         to && { view: to, tick: next.world.tick }, tick) ?? shot;
       const volley = shot.motion === ACTION.ENEMY_VOLLEY;
-      const source = mageShot({ role: "mage", x: view.x, y: view.y, elevation: 0 },
+      const source = mageShot({ role: volley ? "mage" : (shot.role ?? "mage"), x: view.x, y: view.y, elevation: 0 },
         volley ? ACTION.ATTACK : shot.motion ?? ACTION.ATTACK, shot.direction);
       if (!source) return [];
       const speed = Math.hypot(shot.vx, shot.vy);
@@ -839,7 +844,7 @@ class OnlineBattle {
     fill(ctx, "#202932", left, y, width, height);
     if (own) fill(ctx, "#ffe08a", left + 1, y, width - 2, 1);
     fill(ctx, color, left + 1, y + 1, health, height - 2);
-    if (own && view.hp && view.surge) this.drawExperience(view, tick, left, y + height + 1, width);
+    if (own && this.mode === "scenario" && view.hp && view.surge) this.drawExperience(view, tick, left, y + height + 1, width);
     const label = own ? (view.name ? "나 · " + view.name : "나") : view.name ?? "P" + view.id;
     ctx.save();
     ctx.font = "bold 9px sans-serif";

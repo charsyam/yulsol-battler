@@ -17413,6 +17413,3553 @@
         "#eab754",
         "#ffe481"
       ]
+    },
+    "archer": {
+      "title": "궁수",
+      "directions": {
+        "south": {
+          "master": "archer/south/master.png",
+          "actions": {
+            "idle": {
+              "label": "대기",
+              "loop": true,
+              "sheet": "archer/south/idle/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/idle/1.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/idle/2.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/idle/3.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/idle/4.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대기"
+            },
+            "walk": {
+              "label": "걷기",
+              "loop": true,
+              "sheet": "archer/south/walk/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/walk/1.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/walk/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/walk/3.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/walk/4.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "걷기"
+            },
+            "dash": {
+              "label": "대시",
+              "loop": false,
+              "sheet": "archer/south/dash/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/dash/1.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/dash/2.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/dash/3.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/dash/4.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대시"
+            },
+            "attack": {
+              "label": "기본 공격",
+              "loop": false,
+              "sheet": "archer/south/attack/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/attack/1.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/attack/2.png",
+                  "ms": 65,
+                  "fx": "mage/south/attack/2-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -6,
+                      "y": -14,
+                      "width": 13,
+                      "height": 31
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/south/attack/3.png",
+                  "ms": 105,
+                  "fx": "mage/south/attack/3-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -7,
+                      "y": -14,
+                      "width": 14,
+                      "height": 40
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/south/attack/4.png",
+                  "ms": 145,
+                  "fx": "mage/south/attack/4-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "활 사격",
+              "fxLayer": "front",
+              "fxSheet": "archer/south/attack/fx-sheet.png"
+            },
+            "hit": {
+              "label": "피격",
+              "loop": false,
+              "sheet": "archer/south/hit/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/hit/1.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/hit/2.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/hit/3.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/hit/4.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "피격"
+            },
+            "knockback": {
+              "label": "넉백",
+              "loop": false,
+              "sheet": "archer/south/knockback/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/knockback/1.png",
+                  "ms": 70,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/knockback/2.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/knockback/3.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/knockback/4.png",
+                  "ms": 160,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "넉백"
+            },
+            "down": {
+              "label": "쓰러짐",
+              "loop": false,
+              "sheet": "archer/south/down/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/down/1.png",
+                  "ms": 85,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/down/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/down/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/down/4.png",
+                  "ms": 380,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "쓰러짐"
+            },
+            "ultimate": {
+              "label": "필살기",
+              "loop": false,
+              "name": "관통 사격",
+              "fxLayer": "front",
+              "sheet": "archer/south/ultimate/sheet.png",
+              "fxSheet": "archer/south/ultimate/fx-sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/ultimate/1.png",
+                  "ms": 110,
+                  "phase": "open",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/ultimate/2.png",
+                  "ms": 120,
+                  "fx": "mage/south/ultimate-8/2-fx.png",
+                  "phase": "charge",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/ultimate/3.png",
+                  "ms": 145,
+                  "fx": "mage/south/ultimate-8/3-fx.png",
+                  "phase": "windup",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/ultimate/4.png",
+                  "ms": 80,
+                  "fx": "mage/south/ultimate-8/4-fx.png",
+                  "phase": "sweep",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/ultimate/5.png",
+                  "ms": 120,
+                  "fx": "mage/south/ultimate-8/5-fx.png",
+                  "phase": "release",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -11,
+                      "y": -14,
+                      "width": 22,
+                      "height": 60
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/south/ultimate/6.png",
+                  "ms": 100,
+                  "fx": "mage/south/ultimate-8/6-fx.png",
+                  "phase": "followThrough",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -10,
+                      "y": -14,
+                      "width": 20,
+                      "height": 47
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/south/ultimate/7.png",
+                  "ms": 115,
+                  "fx": "mage/south/ultimate-8/7-fx.png",
+                  "phase": "recover",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/ultimate/8.png",
+                  "ms": 160,
+                  "fx": "mage/south/ultimate-8/8-fx.png",
+                  "phase": "settle",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            },
+            "jump": {
+              "name": "점프",
+              "label": "점프",
+              "loop": false,
+              "sheet": "archer/south/jump/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/south/jump/1.png",
+                  "ms": 75,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/jump/2.png",
+                  "ms": 105,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/jump/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/south/jump/4.png",
+                  "ms": 90,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "north": {
+          "master": "archer/north/master.png",
+          "actions": {
+            "idle": {
+              "label": "대기",
+              "loop": true,
+              "sheet": "archer/north/idle/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/idle/1.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/idle/2.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/idle/3.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/idle/4.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대기"
+            },
+            "walk": {
+              "label": "걷기",
+              "loop": true,
+              "sheet": "archer/north/walk/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/walk/1.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/walk/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/walk/3.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/walk/4.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "걷기"
+            },
+            "dash": {
+              "label": "대시",
+              "loop": false,
+              "sheet": "archer/north/dash/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/dash/1.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/dash/2.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/dash/3.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/dash/4.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대시"
+            },
+            "attack": {
+              "label": "기본 공격",
+              "loop": false,
+              "sheet": "archer/north/attack/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/attack/1.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/attack/2.png",
+                  "ms": 65,
+                  "fx": "mage/north/attack/2-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -6,
+                      "y": -57,
+                      "width": 13,
+                      "height": 31
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/north/attack/3.png",
+                  "ms": 105,
+                  "fx": "mage/north/attack/3-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -7,
+                      "y": -66,
+                      "width": 14,
+                      "height": 40
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/north/attack/4.png",
+                  "ms": 145,
+                  "fx": "mage/north/attack/4-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "활 사격",
+              "fxLayer": "behind",
+              "fxSheet": "archer/north/attack/fx-sheet.png"
+            },
+            "hit": {
+              "label": "피격",
+              "loop": false,
+              "sheet": "archer/north/hit/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/hit/1.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/hit/2.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/hit/3.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/hit/4.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "피격"
+            },
+            "knockback": {
+              "label": "넉백",
+              "loop": false,
+              "sheet": "archer/north/knockback/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/knockback/1.png",
+                  "ms": 70,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/knockback/2.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/knockback/3.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/knockback/4.png",
+                  "ms": 160,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "넉백"
+            },
+            "down": {
+              "label": "쓰러짐",
+              "loop": false,
+              "sheet": "archer/north/down/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/down/1.png",
+                  "ms": 85,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/down/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/down/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/down/4.png",
+                  "ms": 380,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "쓰러짐"
+            },
+            "ultimate": {
+              "label": "필살기",
+              "loop": false,
+              "name": "관통 사격",
+              "fxLayer": "behind",
+              "sheet": "archer/north/ultimate/sheet.png",
+              "fxSheet": "archer/north/ultimate/fx-sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/ultimate/1.png",
+                  "ms": 110,
+                  "phase": "open",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/ultimate/2.png",
+                  "ms": 120,
+                  "fx": "mage/north/ultimate-8/2-fx.png",
+                  "phase": "charge",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/ultimate/3.png",
+                  "ms": 145,
+                  "fx": "mage/north/ultimate-8/3-fx.png",
+                  "phase": "windup",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/ultimate/4.png",
+                  "ms": 80,
+                  "fx": "mage/north/ultimate-8/4-fx.png",
+                  "phase": "sweep",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/ultimate/5.png",
+                  "ms": 120,
+                  "fx": "mage/north/ultimate-8/5-fx.png",
+                  "phase": "release",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -11,
+                      "y": -86,
+                      "width": 22,
+                      "height": 60
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/north/ultimate/6.png",
+                  "ms": 100,
+                  "fx": "mage/north/ultimate-8/6-fx.png",
+                  "phase": "followThrough",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -10,
+                      "y": -73,
+                      "width": 20,
+                      "height": 47
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/north/ultimate/7.png",
+                  "ms": 115,
+                  "fx": "mage/north/ultimate-8/7-fx.png",
+                  "phase": "recover",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/ultimate/8.png",
+                  "ms": 160,
+                  "fx": "mage/north/ultimate-8/8-fx.png",
+                  "phase": "settle",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            },
+            "jump": {
+              "name": "점프",
+              "label": "점프",
+              "loop": false,
+              "sheet": "archer/north/jump/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/north/jump/1.png",
+                  "ms": 75,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/jump/2.png",
+                  "ms": 105,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/jump/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/north/jump/4.png",
+                  "ms": 90,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "west": {
+          "master": "archer/west/master.png",
+          "actions": {
+            "idle": {
+              "label": "대기",
+              "loop": true,
+              "sheet": "archer/west/idle/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/idle/1.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/idle/2.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/idle/3.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/idle/4.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대기"
+            },
+            "walk": {
+              "label": "걷기",
+              "loop": true,
+              "sheet": "archer/west/walk/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/walk/1.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/walk/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/walk/3.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/walk/4.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "걷기"
+            },
+            "dash": {
+              "label": "대시",
+              "loop": false,
+              "sheet": "archer/west/dash/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/dash/1.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/dash/2.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/dash/3.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/dash/4.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대시"
+            },
+            "attack": {
+              "label": "기본 공격",
+              "loop": false,
+              "sheet": "archer/west/attack/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/attack/1.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/attack/2.png",
+                  "ms": 65,
+                  "fx": "mage/west/attack/2-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -37,
+                      "y": -26,
+                      "width": 31,
+                      "height": 13
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/west/attack/3.png",
+                  "ms": 105,
+                  "fx": "mage/west/attack/3-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -46,
+                      "y": -27,
+                      "width": 40,
+                      "height": 14
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/west/attack/4.png",
+                  "ms": 145,
+                  "fx": "mage/west/attack/4-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "활 사격",
+              "fxLayer": "front",
+              "fxSheet": "archer/west/attack/fx-sheet.png"
+            },
+            "hit": {
+              "label": "피격",
+              "loop": false,
+              "sheet": "archer/west/hit/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/hit/1.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/hit/2.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/hit/3.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/hit/4.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "피격"
+            },
+            "knockback": {
+              "label": "넉백",
+              "loop": false,
+              "sheet": "archer/west/knockback/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/knockback/1.png",
+                  "ms": 70,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/knockback/2.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/knockback/3.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/knockback/4.png",
+                  "ms": 160,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "넉백"
+            },
+            "down": {
+              "label": "쓰러짐",
+              "loop": false,
+              "sheet": "archer/west/down/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/down/1.png",
+                  "ms": 85,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/down/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/down/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/down/4.png",
+                  "ms": 380,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "쓰러짐"
+            },
+            "ultimate": {
+              "label": "필살기",
+              "loop": false,
+              "name": "관통 사격",
+              "fxLayer": "front",
+              "sheet": "archer/west/ultimate/sheet.png",
+              "fxSheet": "archer/west/ultimate/fx-sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/ultimate/1.png",
+                  "ms": 110,
+                  "phase": "open",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/ultimate/2.png",
+                  "ms": 120,
+                  "fx": "mage/west/ultimate-8/2-fx.png",
+                  "phase": "charge",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/ultimate/3.png",
+                  "ms": 145,
+                  "fx": "mage/west/ultimate-8/3-fx.png",
+                  "phase": "windup",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/ultimate/4.png",
+                  "ms": 80,
+                  "fx": "mage/west/ultimate-8/4-fx.png",
+                  "phase": "sweep",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/ultimate/5.png",
+                  "ms": 120,
+                  "fx": "mage/west/ultimate-8/5-fx.png",
+                  "phase": "release",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -66,
+                      "y": -31,
+                      "width": 60,
+                      "height": 22
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/west/ultimate/6.png",
+                  "ms": 100,
+                  "fx": "mage/west/ultimate-8/6-fx.png",
+                  "phase": "followThrough",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": -53,
+                      "y": -30,
+                      "width": 47,
+                      "height": 20
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/west/ultimate/7.png",
+                  "ms": 115,
+                  "fx": "mage/west/ultimate-8/7-fx.png",
+                  "phase": "recover",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/ultimate/8.png",
+                  "ms": 160,
+                  "fx": "mage/west/ultimate-8/8-fx.png",
+                  "phase": "settle",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            },
+            "jump": {
+              "name": "점프",
+              "label": "점프",
+              "loop": false,
+              "sheet": "archer/west/jump/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/west/jump/1.png",
+                  "ms": 75,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/jump/2.png",
+                  "ms": 105,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/jump/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/west/jump/4.png",
+                  "ms": 90,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "east": {
+          "master": "archer/east/master.png",
+          "actions": {
+            "idle": {
+              "label": "대기",
+              "loop": true,
+              "sheet": "archer/east/idle/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/idle/1.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/idle/2.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/idle/3.png",
+                  "ms": 230,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/idle/4.png",
+                  "ms": 220,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대기"
+            },
+            "walk": {
+              "label": "걷기",
+              "loop": true,
+              "sheet": "archer/east/walk/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/walk/1.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/walk/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/walk/3.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/walk/4.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "걷기"
+            },
+            "dash": {
+              "label": "대시",
+              "loop": false,
+              "sheet": "archer/east/dash/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/dash/1.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/dash/2.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/dash/3.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/dash/4.png",
+                  "ms": 55,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "대시"
+            },
+            "attack": {
+              "label": "기본 공격",
+              "loop": false,
+              "sheet": "archer/east/attack/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/attack/1.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/attack/2.png",
+                  "ms": 65,
+                  "fx": "mage/east/attack/2-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": 6,
+                      "y": -26,
+                      "width": 31,
+                      "height": 13
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/east/attack/3.png",
+                  "ms": 105,
+                  "fx": "mage/east/attack/3-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": 6,
+                      "y": -27,
+                      "width": 40,
+                      "height": 14
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/east/attack/4.png",
+                  "ms": 145,
+                  "fx": "mage/east/attack/4-fx.png",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "활 사격",
+              "fxLayer": "front",
+              "fxSheet": "archer/east/attack/fx-sheet.png"
+            },
+            "hit": {
+              "label": "피격",
+              "loop": false,
+              "sheet": "archer/east/hit/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/hit/1.png",
+                  "ms": 65,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/hit/2.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/hit/3.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/hit/4.png",
+                  "ms": 115,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "피격"
+            },
+            "knockback": {
+              "label": "넉백",
+              "loop": false,
+              "sheet": "archer/east/knockback/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/knockback/1.png",
+                  "ms": 70,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/knockback/2.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/knockback/3.png",
+                  "ms": 110,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/knockback/4.png",
+                  "ms": 160,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "넉백"
+            },
+            "down": {
+              "label": "쓰러짐",
+              "loop": false,
+              "sheet": "archer/east/down/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/down/1.png",
+                  "ms": 85,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/down/2.png",
+                  "ms": 95,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/down/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/down/4.png",
+                  "ms": 380,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -17,
+                      "y": -16,
+                      "width": 35,
+                      "height": 19
+                    },
+                    "hitbox": null
+                  }
+                }
+              ],
+              "name": "쓰러짐"
+            },
+            "ultimate": {
+              "label": "필살기",
+              "loop": false,
+              "name": "관통 사격",
+              "fxLayer": "front",
+              "sheet": "archer/east/ultimate/sheet.png",
+              "fxSheet": "archer/east/ultimate/fx-sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/ultimate/1.png",
+                  "ms": 110,
+                  "phase": "open",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/ultimate/2.png",
+                  "ms": 120,
+                  "fx": "mage/east/ultimate-8/2-fx.png",
+                  "phase": "charge",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/ultimate/3.png",
+                  "ms": 145,
+                  "fx": "mage/east/ultimate-8/3-fx.png",
+                  "phase": "windup",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/ultimate/4.png",
+                  "ms": 80,
+                  "fx": "mage/east/ultimate-8/4-fx.png",
+                  "phase": "sweep",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/ultimate/5.png",
+                  "ms": 120,
+                  "fx": "mage/east/ultimate-8/5-fx.png",
+                  "phase": "release",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": 6,
+                      "y": -31,
+                      "width": 60,
+                      "height": 22
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/east/ultimate/6.png",
+                  "ms": 100,
+                  "fx": "mage/east/ultimate-8/6-fx.png",
+                  "phase": "followThrough",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": {
+                      "x": 6,
+                      "y": -30,
+                      "width": 47,
+                      "height": 20
+                    }
+                  }
+                },
+                {
+                  "sprite": "archer/east/ultimate/7.png",
+                  "ms": 115,
+                  "fx": "mage/east/ultimate-8/7-fx.png",
+                  "phase": "recover",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/ultimate/8.png",
+                  "ms": 160,
+                  "fx": "mage/east/ultimate-8/8-fx.png",
+                  "phase": "settle",
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            },
+            "jump": {
+              "name": "점프",
+              "label": "점프",
+              "loop": false,
+              "sheet": "archer/east/jump/sheet.png",
+              "frames": [
+                {
+                  "sprite": "archer/east/jump/1.png",
+                  "ms": 75,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/jump/2.png",
+                  "ms": 105,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/jump/3.png",
+                  "ms": 125,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                },
+                {
+                  "sprite": "archer/east/jump/4.png",
+                  "ms": 90,
+                  "boxes": {
+                    "body": {
+                      "x": -8,
+                      "y": -5,
+                      "width": 16,
+                      "height": 11
+                    },
+                    "hurtbox": {
+                      "x": -12,
+                      "y": -36,
+                      "width": 24,
+                      "height": 39
+                    },
+                    "hitbox": null
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "palette": [
+        "#170e23",
+        "#251936",
+        "#34234e",
+        "#463664",
+        "#5c4680",
+        "#7c5b9a",
+        "#a479b5",
+        "#d4a9e8",
+        "#f3d9ff",
+        "#473146",
+        "#6e304f",
+        "#994067",
+        "#c65783",
+        "#c78664",
+        "#eba37b",
+        "#fdc99c",
+        "#ffe0b7",
+        "#fff2d6",
+        "#675044",
+        "#9c7952",
+        "#b69a75",
+        "#c99a35",
+        "#f1bd51",
+        "#ffe477"
+      ]
     }
   },
   "collision": {

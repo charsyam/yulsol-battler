@@ -26,11 +26,23 @@ for (const role of ['monk','saint']) for (const direction of Object.values(vecto
   assert(!strikeShapeContact(shape,box(200+dx*90,196+dy*90)),role+' range');
 }
 const monk = {role:'monk',x:200,y:211,motion:ACTION.ATTACK};
+for (const motion of [ACTION.ATTACK, ACTION.ATTACK_VERTICAL, ACTION.ATTACK_LIFT]) {
+  monk.motion=motion;
+  const shape=combatStrikeShape(monk,[1,0],.85);
+  assert.equal(shape.halfAngle,Math.PI/4);
+  assert(Math.abs(shape.radius-(motion===ACTION.ATTACK_LIFT?56:42)*.85*1.45)<1e-6);
+  assert(strikeShapeContact(shape,box(230,216)),'monk front diagonal remains');
+  assert(!strikeShapeContact(shape,box(220,226)),'monk wide side angle removed');
+}
+monk.motion=ACTION.ATTACK;
 assert(!strikeShapeContact(combatStrikeShape(monk,[1,0],.85), box(200,225)));
 monk.sequence={cast:{spread:true}};
 assert(strikeShapeContact(combatStrikeShape(monk,[1,0],.85), box(200,225)));
+const saintBasic={role:'saint',x:200,y:211,motion:ACTION.ATTACK};
+assert.equal(combatStrikeShape(saintBasic,[1,0],.85).halfAngle,Math.PI/4);
+assert(!strikeShapeContact(combatStrikeShape(saintBasic,[1,0],.85),box(220,226)));
 const saint = {role:'saint',x:200,y:211,motion:ACTION.ULTIMATE};
-assert(strikeShapeContact(combatStrikeShape(saint,[1,0],.85),box(170,196)));
+assert.equal(combatStrikeShape(saint,[1,0],.85),null);
 
 const player = { role:'mage', stats:{...profiles.mage} };
 let enemies = [], obstacles = [], targets = [], bursts = [];
@@ -41,15 +53,20 @@ function invulnerable() {return false;}
 function isMagic(actor) {return ['mage','saint'].includes(actor.role);}
 function applyDamage(attacker,target,result) {return result.amount;}
 for (const [role,motion,normal,critical] of [
- ['mage',ACTION.ULTIMATE,10,16],['mage',ACTION.GRAVITY_WELL,12,19],
- ['monk',ACTION.ULTIMATE,19,30],['monk',ACTION.THUNDER_SLAM,18,28],
- ['saint',ACTION.ULTIMATE,13,21],['saint',ACTION.SANCTUARY,13,21],
+ ['mage',ACTION.ULTIMATE,10,16],['mage',ACTION.GRAVITY_WELL,6,10],
+ ['monk',ACTION.ULTIMATE,19,30],['monk',ACTION.THUNDER_SLAM,7,12],
+ ['saint',ACTION.SANCTUARY,7,12],
 ]) {
  player.role=role;player.stats={...profiles[role],luck:0};
  const victim={hp:200,immune:0,stats:{armor:2,ward:2}};
  assert.equal(damage(player,victim,motion,{}),normal,role+' normal '+motion);
  player.stats.luck=100;
  assert.equal(damage(player,victim,motion,{}),critical,role+' critical '+motion);
+}
+for (const role of ['swordsman','mage','monk','saint']) {
+ player.role=role;player.stats={...profiles[role],luck:100};
+ const victim={hp:14,immune:0,stats:{armor:1,ward:1}};
+ assert(damage(player,victim,characterCombat[role].superMove,{})<14,role+' critical super must leave a full-health ordinary enemy alive');
 }
 // Exercise the real projectile stepping and explosion code, independent of artwork.
 function projectileEffect(shot) {return {active:true,bounds:{x:shot.x-2,y:shot.y-2,width:4,height:4}};}
