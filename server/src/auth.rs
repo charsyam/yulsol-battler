@@ -29,6 +29,7 @@ use crate::game::{BestRecord, Character, Role, RoomMode, ScenarioId, StatOverrid
 
 pub mod admin;
 mod email;
+pub mod history;
 use email::{EnrollInput, Mailer, VerifyInput, challenge_error};
 
 const ACCESS_LIFETIME: u64 = 3600;

@@ -56,6 +56,49 @@ pub async fn accounts_page(
     .await
 }
 
+pub async fn history_page(
+    State(app): State<App>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
+) -> Response {
+    render_page(
+        &app,
+        &uri,
+        &headers,
+        include_str!("../templates/admin-history.html"),
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct HistoryQuery {
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    before: u64,
+    mode: Option<crate::game::RoomMode>,
+}
+
+pub async fn history(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(query): Query<HistoryQuery>,
+) -> Result<Response, Error> {
+    require_access(&app, &headers).await?;
+    let search = query.q.trim();
+    if search.chars().count() > 64 {
+        return Ok(uncached((
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":"invalid_search"})),
+        )));
+    }
+    Ok(uncached(Json(
+        app.auth
+            .room_entry_history(search, query.before, query.mode)
+            .await?,
+    )))
+}
+
 async fn render_page(
     app: &App,
     uri: &axum::http::Uri,

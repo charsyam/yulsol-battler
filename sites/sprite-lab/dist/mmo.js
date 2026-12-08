@@ -156,6 +156,8 @@ class OnlineBattle {
         entryError = "이 계정이 이미 이 방에 접속해 있습니다. 다른 연결을 닫은 뒤 다시 입장해 주세요.";
       } else if (message.type === "room_closed") {
         entryError = "방이 닫혔습니다. 방 목록에서 다시 열 수 있습니다.";
+      } else if (message.type === "entry_unavailable") {
+        entryError = "입장 기록을 저장하지 못했습니다. 잠시 뒤 다시 입장해 주세요.";
       } else if (message.type === "update_required") {
         entryError = "입장하려면 게임을 새로고침해 주세요.";
       }

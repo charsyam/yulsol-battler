@@ -7,9 +7,9 @@
   <title>YulSol Battler · 유저 목록</title>
   <link rel="stylesheet" href="/gallery.css?v=5">
   <link rel="stylesheet" href="/account.css?v=3">
-  <link rel="stylesheet" href="/admin.css?v=3">
+  <link rel="stylesheet" href="/admin.css?v=4">
   <script src="/account.js?v=8" defer></script>
-  <script src="/admin-accounts.js?v=1" defer></script>
+  <script src="/admin-accounts.js?v=2" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -21,7 +21,7 @@
   <main class="wrap admin-page">
     <div class="admin-page-heading">
       <h1>유저 목록</h1>
-      <a class="admin-button admin-nav" href="/admin">게임 관리</a>
+      <nav class="admin-navigation" aria-label="관리 메뉴"><a class="admin-button admin-nav" href="/admin">게임 관리</a><a class="admin-button admin-nav" href="/admin/history">방 입장 기록</a></nav>
     </div>
     <p id="game-account-status" class="game-account-status" role="status" hidden></p>
     <section class="admin-panel" aria-label="가입 계정">

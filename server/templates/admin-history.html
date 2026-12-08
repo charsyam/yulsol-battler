@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>YulSol Battler · 방 입장 기록</title>
+  <link rel="stylesheet" href="/gallery.css?v=5">
+  <link rel="stylesheet" href="/account.css?v=3">
+  <link rel="stylesheet" href="/admin.css?v=4">
+  <script src="/account.js?v=8" defer></script>
+  <script src="/admin-history.js?v=1" defer></script>
+</head>
+<body>
+  <header class="masthead"><div class="wrap masthead-inner">
+    <a class="wordmark admin-home" href="/lobby"><i aria-hidden="true"></i> YulSol Battler</a>
+    <div class="game-account" id="game-account" hidden><output></output><button type="button">로그아웃</button></div>
+  </div></header>
+  <main class="wrap admin-page">
+    <div class="admin-page-heading">
+      <h1>방 입장 기록</h1>
+      <nav class="admin-navigation" aria-label="관리 메뉴"><a class="admin-button admin-nav" href="/admin">게임 관리</a><a class="admin-button admin-nav" href="/admin/accounts">유저 목록</a></nav>
+    </div>
+    <p id="game-account-status" class="game-account-status" role="status" hidden></p>
+    <section class="admin-panel" aria-label="방 입장 이력">
+      <p class="admin-note">입장할 때마다 저장한 기록을 최신순으로 표시합니다. 시각은 한국시간이며, 이름과 직업은 입장 당시 기준입니다.</p>
+      <form id="history-search" class="admin-search admin-history-filters" role="search">
+        <label for="history-query">아이디, 표시 이름, 캐릭터 또는 방</label>
+        <input id="history-query" name="q" type="search" maxlength="64" placeholder="아이디 · 캐릭터 · 방 이름">
+        <label for="history-mode">게임 모드</label>
+        <select id="history-mode" name="mode" class="admin-button"><option value="">전체 모드</option><option value="survival">생존전</option><option value="scenario">시나리오</option><option value="pvp">PvP</option></select>
+        <button class="admin-button" type="submit" disabled>검색</button>
+        <button class="admin-button" type="button" id="history-reload" disabled>새로고침</button>
+      </form>
+      <p id="history-status" class="admin-muted" role="status">입장 기록을 불러오는 중…</p>
+      <div id="history-table" class="admin-table-scroll" tabindex="0" role="region" aria-label="입장 기록 표, 가로 스크롤 가능" hidden>
+        <table class="admin-account-table admin-history-table"><thead><tr>
+          <th scope="col">입장 시각 (한국시간)</th><th scope="col">아이디 · 표시 이름</th><th scope="col">캐릭터 · 직업</th><th scope="col">방 이름 · ID</th><th scope="col">모드 · 원정</th>
+        </tr></thead><tbody id="history-rows"></tbody></table>
+      </div>
+      <nav id="history-pages" class="admin-pages" aria-label="입장 기록 페이지" hidden><button id="history-previous" class="admin-button" type="button">이전</button><button id="history-next" class="admin-button" type="button">다음</button></nav>
+    </section>
+  </main>
+</body>
+</html>

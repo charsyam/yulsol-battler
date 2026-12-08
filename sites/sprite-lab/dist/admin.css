@@ -59,3 +59,9 @@
 @media (max-width: 48rem) {
   .admin-grid, #admin-game-settings { grid-template-columns: minmax(0, 1fr); }
 }
+
+.admin-navigation { display: flex; gap: .5rem; flex-wrap: wrap; }
+.admin-history-filters { flex-wrap: wrap; }
+.admin-history-filters input { flex: 1 1 15rem; }
+.admin-history-table { min-width: 54rem; }
+.admin-history-detail { display: block; color: var(--muted); font-size: .78rem; font-weight: normal; margin-top: .15rem; }

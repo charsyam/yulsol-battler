@@ -234,6 +234,27 @@ async fn connect(
     };
     if let Err(error) = app
         .auth
+        .record_room_entry(session, &character, &name, &title, mode, scenario)
+        .await
+    {
+        eprintln!("Could not record room entry: {error:?}");
+        let mut rooms = app.rooms.lock().await;
+        if let Some(battle) = rooms.get_mut(&name).and_then(|room| room.battle.as_mut()) {
+            battle.leave(id);
+            battle.publish();
+            if battle.world.count() == 0 {
+                rooms.remove(&name);
+            }
+        }
+        if rooms.values().all(|room| room.player_count() == 0) {
+            app.room_activity.send_replace(false);
+        }
+        drop(rooms);
+        send(&mut socket, snapshot(r#"{"type":"entry_unavailable"}"#)).await;
+        return;
+    }
+    if let Err(error) = app
+        .auth
         .remember_room(session.account_id, &name, &title, mode, scenario)
         .await
     {
@@ -513,6 +534,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .route("/lobby", get(lobby_page))
         .route("/admin", get(admin::page))
         .route("/admin/accounts", get(admin::accounts_page))
+        .route("/admin/history", get(admin::history_page))
+        .route("/api/admin/history", get(admin::history))
         .route("/api/admin/accounts", get(admin::accounts))
         .route("/api/admin/characters", get(admin::list))
         .route(
