@@ -251,8 +251,8 @@ function paintTarget({ x, y, flash }) {
 }
 
 const profiles = {
-  swordsman: { str: 6, int: 2, luck: 5, speed: 83, mp: 72, armor: 2, ward: 2, attack: 1, ultimate: 2.2,
-    [ACTION.WHIRLWIND]: 1.5, [ACTION.DASH_ATTACK]: 1.2, [ACTION.AIR_ATTACK]: 1.25 },
+  swordsman: { str: 6, int: 2, luck: 5, speed: 83, mp: 72, armor: 2, ward: 2, attack: 1, ultimate: swordsmanSkillMultipliers[ACTION.ULTIMATE],
+    [ACTION.WHIRLWIND]: swordsmanSkillMultipliers[ACTION.WHIRLWIND], [ACTION.DASH_ATTACK]: 1.2, [ACTION.AIR_ATTACK]: 1.25 },
   mage: { str: 2, int: 4, luck: 6, speed: 80, mp: 112, armor: 1, ward: 3, attack: 1, ultimate: 2.1, [ACTION.GRAVITY_WELL]: 2.65 },
   monk: { str: 7, int: 2, luck: 8, speed: 87, mp: 64, armor: 2, ward: 1, attack: 1.1, ultimate: 2.1, [ACTION.THUNDER_SLAM]: 1.55 },
   saint: { str: 5, int: 5, luck: 4, speed: 81, mp: 96, armor: 3, ward: 4, attack: 1.1, ultimate: 2.4, [ACTION.SANCTUARY]: 1.7 },
@@ -1416,7 +1416,11 @@ function damage(attacker, victim, motion, impact, travel, knockback, cast = atta
   const power = magical ? (attacker.encounter?.int ?? stats.int) : stats.str;
   const resistance = magical ? (victim.encounter?.ward ?? defense.ward) : (victim.encounter?.armor ?? defense.armor);
   const enemyBonus = attacker === player ? 0 : 1;
-  const amount = Math.max(1, Math.round(power * multiplier * boost * (critical ? 1.5 : 1) - resistance + enemyBonus));
+  const skillPower = attacker === player && attacker.role === "swordsman"
+    && (motion === ACTION.ULTIMATE || motion === ACTION.WHIRLWIND)
+      ? swordsmanSkillPower(power, multiplier * boost, critical)
+      : power * multiplier * boost * (critical ? 1.5 : 1);
+  const amount = Math.max(1, Math.round(skillPower - resistance + enemyBonus));
   const heavy = baseMotion !== ACTION.ATTACK || Boolean(cast?.lift);
   const step = attacker === player ? comboSteps.get(motion) : undefined;
   const fast = Boolean(step?.air || step?.next);

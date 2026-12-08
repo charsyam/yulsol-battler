@@ -1,3 +1,13 @@
+const swordsmanSkillMultipliers = Object.freeze({
+  [ACTION.ULTIMATE]: 1.8,
+  [ACTION.WHIRLWIND]: 3,
+});
+
+function swordsmanSkillPower(power, multiplier, critical) {
+  const base = Math.round(power * multiplier);
+  return critical ? Math.ceil(base * 1.5) : base;
+}
+
 class BattleAction {
   constructor(id, { cooldown = 0, attack = false, interrupt = null } = {}) {
     this.id = id;

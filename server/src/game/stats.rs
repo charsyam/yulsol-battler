@@ -406,7 +406,10 @@ impl AttackDamage {
             power.div_ceil(2) + 1 + (tick / 1800).min(10) as u16
         };
         let base = match motion {
+            // Rising slash trades burst damage for its advance, lift, and knockback.
+            Motion::Ultimate if player && role == Role::Swordsman => (basic * 9 + 2) / 5,
             Motion::Ultimate => basic * 3,
+            Motion::Whirlwind if player && role == Role::Swordsman => basic * 3,
             Motion::Whirlwind => basic + 3,
             motion if motion.dash_strike() || (role == Role::Swordsman && motion.air_strike()) => {
                 basic + 3
@@ -525,6 +528,67 @@ mod tests {
             panic!("defender does not roll for evasion");
         };
         assert_eq!(amount, if critical { 18 } else { 10 });
+    }
+
+    #[test]
+    fn swordsman_skills_balance_control_and_burst_with_consistent_critical_rounding() {
+        let mut rng = StdRng::seed_from_u64(0);
+        for (strength, rising, rising_critical, whirlwind, whirlwind_critical) in [
+            (6, 9, 15, 16, 25),
+            (9, 14, 22, 25, 39),
+            (30, 52, 79, 88, 133),
+        ] {
+            let mut attacker = super::super::Actor::with_roll(
+                1,
+                Role::Swordsman,
+                0.,
+                0.,
+                StatRoll::default(),
+                StatOverrides {
+                    strength: Some(strength),
+                    luck: Some(0),
+                    ..Default::default()
+                },
+            );
+            for (motion, normal, critical) in [
+                (Motion::Ultimate, rising, rising_critical),
+                (Motion::Whirlwind, whirlwind, whirlwind_critical),
+            ] {
+                attacker.motion = motion;
+                for (chance, expected) in [(0., normal), (1., critical)] {
+                    let mut damage = AttackDamage::technique(&attacker, 0);
+                    damage.critical_chance = chance;
+                    assert!(!damage.magical());
+                    let DamageRoll::Hit { amount, critical } =
+                        damage.resolve(Role::Swordsman.attributes(), None, &mut rng)
+                    else {
+                        panic!("no evasion was requested");
+                    };
+                    assert_eq!(amount, expected, "strength {strength}, {motion:?}");
+                    assert_eq!(critical, chance == 1.);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn swordsman_skill_adjustment_preserves_other_roles_and_enemy_damage() {
+        for (role, ultimate, super_move) in [
+            (Role::Mage, 12, 12),
+            (Role::Monk, 21, 15),
+            (Role::Saint, 15, 13),
+        ] {
+            let mut actor = super::super::Actor::new_player(1, role, 0., 0.);
+            actor.motion = Motion::Ultimate;
+            assert_eq!(AttackDamage::technique(&actor, 0).base, ultimate);
+            actor.motion = role.super_move();
+            assert_eq!(AttackDamage::technique(&actor, 0).base, super_move);
+        }
+        let mut enemy = super::super::Actor::new(1, Role::Swordsman, 0., 0., 60);
+        enemy.motion = Motion::Ultimate;
+        assert_eq!(AttackDamage::technique(&enemy, 0).base, 12);
+        enemy.motion = Motion::Whirlwind;
+        assert_eq!(AttackDamage::technique(&enemy, 0).base, 7);
     }
 
     #[test]

@@ -3149,6 +3149,31 @@ mod tests {
     }
 
     #[test]
+    fn swordsman_whirlwind_delivers_one_stronger_burst_per_target() {
+        let (mut world, id) = training(Role::Swordsman, 216.);
+        world.targets.clear();
+        let mut settings = world.settings;
+        settings.combat.critical_per_luck = 0.;
+        world.set_settings(settings);
+        let enemy_id = world.id();
+        let mut enemy = Actor::new(enemy_id, Role::Swordsman, 238., 211., 200);
+        enemy.speed = 0.;
+        enemy.rest = 10000.;
+        world.enemies.insert(enemy_id, enemy);
+        input(&mut world, id, 1, None, Some(Action::Super));
+        assert_eq!(world.players[&id].stats.as_ref().unwrap().mana().0, 49);
+        assert_eq!(world.players[&id].super_ms, 5000);
+        let mut hits = 0;
+        for _ in 0..45 {
+            let before = world.enemies[&enemy_id].hp;
+            world.step(assets());
+            hits += u8::from(world.enemies[&enemy_id].hp < before);
+        }
+        assert_eq!(hits, 1);
+        assert_eq!(world.enemies[&enemy_id].hp, 184);
+    }
+
+    #[test]
     fn other_roles_keep_stationary_ultimate_movement() {
         for role in [Role::Mage, Role::Monk, Role::Saint] {
             let (mut world, id) = training(role, 216.);

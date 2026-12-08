@@ -74,9 +74,44 @@ assert.equal(uppercut.x, apexX, 'forward travel must finish before the airborne 
 assert.equal(risingSlashElevation(240), 32);
 assert.equal(risingSlashElevation(360), 32);
 assert.equal(risingSlashElevation(630), 0);
+assert.equal(swordsmanSkillMultipliers[ACTION.ULTIMATE], 1.8);
+assert.equal(swordsmanSkillMultipliers[ACTION.WHIRLWIND], 3);
+for (const [strength, rising, risingCritical, whirlwind, whirlwindCritical] of [
+  [6, 9, 15, 16, 25], [9, 14, 22, 25, 39], [30, 52, 79, 88, 133],
+]) {
+  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], false) - 2, rising);
+  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.ULTIMATE], true) - 2, risingCritical);
+  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], false) - 2, whirlwind);
+  assert.equal(swordsmanSkillPower(strength, swordsmanSkillMultipliers[ACTION.WHIRLWIND], true) - 2, whirlwindCritical);
+  assert(whirlwind > rising);
+}
 const behavior = characterCombat.swordsman.action(ACTION.ULTIMATE);
 assert.equal(behavior.knockbackForHit(0), 52);
 assert.equal(behavior.knockbackForHit(8), 52);
 assert.equal(behavior.variant.lift.peak, 22);
 `, context);
-console.log('Rising slash: clips, prediction, facing, recovery, cooldown, wall collision and other roles passed.');
+const playSource = fs.readFileSync(path.join(dist, 'play.js'), 'utf8');
+vm.runInContext(playSource.slice(playSource.indexOf('const profiles ='), playSource.indexOf('const maxPlayerHP =')), context);
+vm.runInContext(playSource.slice(playSource.indexOf('function damage('), playSource.indexOf('function applyDamage(')), context);
+vm.runInContext(`
+const player = { role: 'swordsman', stats: { ...profiles.swordsman } };
+const victim = { hp: 200, immune: 0, stats: { armor: 2, ward: 2 } };
+const multipliers = new Map(), upgrades = {}, encounterPower = {};
+const practiceSettings = { combat: { criticalPerLuck: 1, criticalCap: 100 } };
+function combatStats(actor) { return actor.stats; }
+function invulnerable() { return false; }
+function isMagic() { return false; }
+function applyDamage(attacker, target, result) { return result.amount; }
+for (const [strength, rising, risingCritical, whirlwind, whirlwindCritical] of [
+  [6, 9, 15, 16, 25], [9, 14, 22, 25, 39], [30, 52, 79, 88, 133],
+]) {
+  player.stats.str = strength;
+  player.stats.luck = 0;
+  assert.equal(damage(player, victim, ACTION.ULTIMATE, {}), rising);
+  assert.equal(damage(player, victim, ACTION.WHIRLWIND, {}), whirlwind);
+  player.stats.luck = 100;
+  assert.equal(damage(player, victim, ACTION.ULTIMATE, {}), risingCritical);
+  assert.equal(damage(player, victim, ACTION.WHIRLWIND, {}), whirlwindCritical);
+}
+`, context);
+console.log('Rising slash movement, prediction and server-matched practice skill damage checks passed.');
