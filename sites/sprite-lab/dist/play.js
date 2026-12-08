@@ -953,10 +953,24 @@ function advanceProjectiles(elapsed) {
 
 const criticalNumberLifetime = 630;
 
+function teamHitFeedback(actor,view) {
+  actor.impact = { x:view.x, y:view.y-view.elevation-20, team:true };
+  actor.flash = Math.max(actor.flash,165);
+  damageNumbers.push({ amount:"협동 연계!", x:view.x, y:view.y-view.elevation-48,
+    remaining:630, color:"#a9fff1" });
+  combatAudio.play(COMBAT_SOUND.TEAM);
+}
+
 function drawImpact(actor) {
   if (!actor.impact || actor.flash <= 0) return;
   const { x, y } = actor.impact;
   const distance = Math.round(3 + (210 - actor.flash) / 33);
+  if (actor.impact.team) {
+    ctx.save();ctx.strokeStyle="#a9fff1";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(x,y,distance+8,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle="#fff6a8";ctx.beginPath();ctx.moveTo(x-distance-9,y-distance-9);ctx.lineTo(x+distance+9,y+distance+9);
+    ctx.moveTo(x+distance+9,y-distance-9);ctx.lineTo(x-distance-9,y+distance+9);ctx.stroke();ctx.restore();
+  }
   if (actor.impact.critical) {
     fill(ctx, "#ffc360", x - distance - 4, y - 3, 6, 2);
     fill(ctx, "#ffc360", x + distance - 1, y + 3, 6, 2);

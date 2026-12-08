@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const dist=path.join(__dirname,'../sites/sprite-lab/dist');
+const c=vm.createContext({assert});
+vm.runInContext(fs.readFileSync(path.join(dist,'combat-audio.js'),'utf8'),c);
+const play=fs.readFileSync(path.join(dist,'play.js'),'utf8');
+vm.runInContext(play.slice(play.indexOf('function teamHitFeedback('),play.indexOf('function drawImpact(')),c);
+vm.runInContext(`
+const audio=new CombatAudio(), calls=[];
+audio.context={state:'running',currentTime:1};audio.tone=(...a)=>calls.push(['tone',...a]);audio.air=(...a)=>calls.push(['air',...a]);
+audio.play(COMBAT_SOUND.HIT);const regular=JSON.stringify(calls);calls.length=0;
+audio.play(COMBAT_SOUND.TEAM);assert.equal(calls.length,4);assert.notEqual(JSON.stringify(calls),regular);
+assert(calls.filter(a=>a[0]==='tone').some(a=>a[4]>a[3]));
+audio.play(COMBAT_SOUND.TEAM);assert.equal(calls.length,4,'simultaneous team hits share one sound');
+audio.context.currentTime+=.1;audio.play(COMBAT_SOUND.TEAM);assert.equal(calls.length,8);
+audio.enabled=false;audio.context.currentTime+=1;audio.play(COMBAT_SOUND.TEAM);assert.equal(calls.length,8,'mute applies to team sound');
+const damageNumbers=[],sounds=[],combatAudio={play:s=>sounds.push(s)};
+const actor={flash:100};teamHitFeedback(actor,{x:70,y:80,elevation:10});
+assert.equal(actor.impact.team,true);assert.equal(actor.flash,165);assert.equal(damageNumbers[0].amount,'협동 연계!');
+assert.deepEqual(sounds,[COMBAT_SOUND.TEAM]);
+`,c);
+console.log('Team follow-up label, impact, distinct rising double-chime, sound burst limit and mute passed.');

@@ -531,6 +531,9 @@ class OnlineBattle {
       });
       if (actor === player) combatAudio.play(critical ? COMBAT_SOUND.CRITICAL : COMBAT_SOUND.HIT);
     }
+    if (previous && view.teamHit && previous.teamHit?.tick !== view.teamHit.tick) {
+      teamHitFeedback(actor,view);
+    }
   }
 
   setControls(local, tick = 0, roomTick = tick, paused = false) {

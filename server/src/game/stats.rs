@@ -433,6 +433,12 @@ pub(super) struct AttackDamage {
 }
 
 impl AttackDamage {
+    pub(super) fn team_bonus(self) -> Self {
+        Self {
+            base: self.base.saturating_mul(5).div_ceil(4),
+            ..self
+        }
+    }
     pub(super) fn spirit(actor: &super::Actor) -> Self {
         Self {
             base: (actor.attributes().intelligence * u16::from(actor.summon_count + 1)).div_ceil(3),

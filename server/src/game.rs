@@ -586,6 +586,13 @@ fn is_zero<T: Default + PartialEq>(value: &T) -> bool {
 }
 
 #[derive(Serialize)]
+struct TeamHit {
+    tick: u64,
+    opener: u32,
+    finisher: u32,
+}
+
+#[derive(Serialize)]
 #[serde(remote = "Self", rename_all = "camelCase")]
 pub struct Actor {
     id: u32,
@@ -682,6 +689,14 @@ pub struct Actor {
     sanctuary_heal: Option<SanctuaryHeal>,
     #[serde(skip_serializing_if = "Option::is_none")]
     combat_notice: Option<CombatNotice>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    team_hit: Option<TeamHit>,
+    #[serde(skip)]
+    team_opener: Option<u32>,
+    #[serde(skip)]
+    team_until: u64,
+    #[serde(skip)]
+    team_used: bool,
     #[serde(skip)]
     input: Option<Direction>,
     #[serde(skip)]
@@ -857,6 +872,10 @@ impl Actor {
             bubble: None,
             sanctuary_heal: None,
             combat_notice: None,
+            team_hit: None,
+            team_opener: None,
+            team_until: 0,
+            team_used: false,
             input: None,
             input_until: 0,
             contacts: BTreeSet::new(),
@@ -1117,6 +1136,13 @@ impl Actor {
         {
             self.combat_notice = None;
         }
+        if self
+            .team_hit
+            .as_ref()
+            .is_some_and(|hit| tick >= hit.tick + 18)
+        {
+            self.team_hit = None;
+        }
         if self.hp > 0
             && let Some(stats) = &mut self.stats
         {
@@ -1318,6 +1344,75 @@ impl Actor {
         }
     }
 
+    fn cooperative_ready(&self, source: Option<u32>, tick: u64) -> bool {
+        self.hp > 0
+            && self.stats.is_none()
+            && !self.knockback_immune
+            && source.is_some()
+            && source != self.team_opener
+            && self.team_opener.is_some()
+            && tick < self.team_until
+            && !self.team_used
+            && (self.motion == Motion::Knockback || self.lift_ms.is_some())
+    }
+
+    fn receive_from(
+        &mut self,
+        damage: AttackDamage,
+        impact: Impact,
+        source: Option<u32>,
+        tick: u64,
+        rng: &mut StdRng,
+    ) -> ContactResult {
+        let cooperative = self.cooperative_ready(source, tick);
+        let was_flying = self.motion == Motion::Knockback || self.lift_ms.is_some();
+        let protected_until = self.dodge_until;
+        // Only a second teammate's one-time follow-up bypasses ordinary hit recovery.
+        // Skill invulnerability and PvP recovery still use receive_attack unchanged.
+        if cooperative {
+            self.dodge_until = 0;
+        }
+        let result = self.receive_attack(
+            if cooperative {
+                damage.team_bonus()
+            } else {
+                damage
+            },
+            impact,
+            tick,
+            rng,
+        );
+        if matches!(result, ContactResult::Hit { .. }) {
+            if cooperative {
+                self.team_used = true;
+                self.team_hit = Some(TeamHit {
+                    tick,
+                    opener: self.team_opener.expect("team opener"),
+                    finisher: source.expect("team finisher"),
+                });
+                if self.hp > 0 {
+                    self.start(Motion::Knockback, self.direction);
+                    self.lift_ms = Some(LIFT_MS * 0.25);
+                    self.elevation = self.elevation.max(16.);
+                }
+            } else if source.is_some()
+                && !was_flying
+                && self.stats.is_none()
+                && !self.knockback_immune
+                && tick >= self.team_until
+                && self.hp > 0
+                && self.motion == Motion::Knockback
+            {
+                self.team_opener = source;
+                self.team_until = tick + 18;
+                self.team_used = false;
+            }
+        } else if cooperative {
+            self.dodge_until = protected_until;
+        }
+        result
+    }
+
     fn can_take_damage(&self, impact: Impact, tick: u64) -> bool {
         if self.protection_ms > 0 {
             return false;
@@ -1391,7 +1486,10 @@ impl Actor {
         } else if stagger {
             let lifted =
                 !self.knockback_immune && matches!(impact, Impact::Technique { lift: true, .. });
-            let reaction = if !self.knockback_immune && (super_hit || lifted || basic_knockback) {
+            let strong_shove = matches!(impact, Impact::Technique { shove: Some(distance), .. } if distance >= 24.);
+            let reaction = if !self.knockback_immune
+                && (super_hit || lifted || basic_knockback || strong_shove)
+            {
                 Motion::Knockback
             } else {
                 Motion::Hit
@@ -2183,9 +2281,10 @@ impl World {
                         lift: shot.motion.lifts(),
                         shove: shot.motion.combo_next().is_some().then_some(0.),
                     };
-                    match victim.receive_attack(
+                    match victim.receive_from(
                         shot.damage,
                         impact,
+                        shot.player.then_some(cast.owner),
                         self.tick,
                         &mut self.combat_rng,
                     ) {
@@ -2269,7 +2368,13 @@ impl World {
                     lift: false,
                     shove: Some(24.),
                 };
-                match victim.receive_attack(damage, impact, self.tick, &mut self.combat_rng) {
+                match victim.receive_from(
+                    damage,
+                    impact,
+                    Some(cast.owner),
+                    self.tick,
+                    &mut self.combat_rng,
+                ) {
                     ContactResult::Blocked => {}
                     ContactResult::Evaded => {
                         cast.contacts.insert(victim.id);
@@ -2431,7 +2536,11 @@ impl AttackFrame<'_> {
         };
         let target = victims
             .values()
-            .filter(|v| v.hp > 0 && v.elevation < 15. && reachable(v.x, v.y))
+            .filter(|v| {
+                v.hp > 0
+                    && (v.elevation < 15. || v.cooperative_ready(Some(actor.id), self.tick))
+                    && reachable(v.x, v.y)
+            })
             .min_by(|a, b| {
                 (a.x - actor.x)
                     .hypot(a.y - actor.y)
@@ -2452,7 +2561,7 @@ impl AttackFrame<'_> {
             actor.summon_pulse_ms = 250;
             actor.summon_cooldown_ms = 900;
             if let ContactResult::Hit { critical } =
-                victim.receive_attack(damage, impact, self.tick, self.rng)
+                victim.receive_from(damage, impact, Some(actor.id), self.tick, self.rng)
             {
                 actor.record_hit(critical);
                 return u32::from(victim.hp == 0);
@@ -2557,6 +2666,7 @@ impl AttackFrame<'_> {
         targets: Option<&mut [TrainingTarget]>,
     ) -> AttackOutcome {
         let player = actor.stats.is_some();
+        let source_id = actor.id;
         let range_scale = if player {
             PLAYER_ATTACK_RANGE_SCALE
         } else {
@@ -2619,7 +2729,9 @@ impl AttackFrame<'_> {
             let damage = AttackDamage::technique(actor, tick);
             let mut defeats = 0;
             for victim in victims.values_mut().filter(|victim| {
-                victim.hp > 0 && victim.elevation < 15. && beam.contains(victim.x, victim.y)
+                victim.hp > 0
+                    && (victim.elevation < 15. || victim.cooperative_ready(Some(source_id), tick))
+                    && beam.contains(victim.x, victim.y)
             }) {
                 if actor.contacts.contains(&victim.id) {
                     continue;
@@ -2631,7 +2743,8 @@ impl AttackFrame<'_> {
                     lift: false,
                     shove: Some(32.),
                 };
-                let contact = victim.receive_attack(damage, impact, tick, self.rng);
+                let contact =
+                    victim.receive_from(damage, impact, player.then_some(actor.id), tick, self.rng);
                 if !matches!(contact, ContactResult::Blocked) {
                     actor.contacts.insert(victim.id);
                 }
@@ -2847,7 +2960,8 @@ impl AttackFrame<'_> {
             } else {
                 Impact::Normal(Direction::toward(victim.x - actor.x, victim.y - actor.y))
             };
-            let contact = victim.receive_attack(damage, impact, tick, self.rng);
+            let contact =
+                victim.receive_from(damage, impact, player.then_some(actor.id), tick, self.rng);
             if !matches!(contact, ContactResult::Blocked) {
                 actor.contacts.insert(victim.id);
             }
@@ -2940,10 +3054,12 @@ fn ground_attack(
     }
     let mut defeats = 0;
     let damage = AttackDamage::technique(actor, tick);
-    for victim in victims
-        .values_mut()
-        .filter(|victim| victim.hp > 0 && victim.elevation < 15. && in_range(victim))
-    {
+    let source_id = actor.id;
+    for victim in victims.values_mut().filter(|victim| {
+        victim.hp > 0
+            && (victim.elevation < 15. || victim.cooperative_ready(Some(source_id), tick))
+            && in_range(victim)
+    }) {
         let impact = Impact::Super {
             origin: [x, y],
             facing: actor.direction,
@@ -2951,7 +3067,13 @@ fn ground_attack(
         if actor.contacts.contains(&victim.id) {
             continue;
         }
-        let contact = victim.receive_attack(damage, impact, tick, rng);
+        let contact = victim.receive_from(
+            damage,
+            impact,
+            actor.stats.is_some().then_some(actor.id),
+            tick,
+            rng,
+        );
         if !matches!(contact, ContactResult::Blocked) {
             actor.contacts.insert(victim.id);
         }
@@ -5156,6 +5278,116 @@ mod tests {
         enemy.rest = 10_000.;
         world.enemies.insert(id, enemy);
         id
+    }
+
+    fn team_impact(lift: bool) -> Impact {
+        Impact::Technique {
+            direction: Direction::East,
+            chain: None,
+            basic: false,
+            lift,
+            shove: Some(if lift { 32. } else { 0. }),
+        }
+    }
+
+    #[test]
+    fn teammate_catches_launched_enemy_once_with_bonus_and_a_shared_notice() {
+        let mut enemy = Actor::new(10, Role::Swordsman, 200., 200., 100);
+        let mut rng = StdRng::seed_from_u64(5);
+        let damage = AttackDamage::encounter(7, Motion::Attack);
+        assert!(matches!(
+            enemy.receive_from(damage, team_impact(true), Some(1), 100, &mut rng),
+            ContactResult::Hit { .. }
+        ));
+        assert_eq!(enemy.hp, 94);
+        assert_eq!(enemy.team_opener, Some(1));
+        assert!(matches!(
+            enemy.receive_from(damage, team_impact(false), Some(1), 101, &mut rng),
+            ContactResult::Blocked
+        ));
+        assert!(matches!(
+            enemy.receive_from(damage, team_impact(false), Some(2), 101, &mut rng),
+            ContactResult::Hit { .. }
+        ));
+        assert_eq!(enemy.hp, 86); // 25% more power, then the same armor reduction.
+        assert!(enemy.lift_ms.is_some());
+        assert!(enemy.elevation >= 16.);
+        let notice = enemy.team_hit.as_ref().unwrap();
+        assert_eq!((notice.opener, notice.finisher, notice.tick), (1, 2, 101));
+        assert!(matches!(
+            enemy.receive_from(damage, team_impact(true), Some(3), 102, &mut rng),
+            ContactResult::Blocked
+        ));
+        enemy.dodge_until = 0;
+        enemy.receive_from(damage, team_impact(true), Some(3), 103, &mut rng);
+        assert_eq!(enemy.hp, 80);
+        assert_eq!(enemy.team_hit.as_ref().unwrap().tick, 101);
+        assert_eq!(enemy.team_until, 118); // Follow-ups never extend the original window.
+        enemy.receive_from(damage, team_impact(true), Some(3), 119, &mut rng);
+        assert_eq!(enemy.team_until, 118); // Still airborne: expiration cannot re-arm a loop.
+        assert!(!enemy.cooperative_ready(Some(2), 120));
+        let json = serde_json::to_value(&enemy).unwrap();
+        assert_eq!(json["teamHit"]["finisher"], 2);
+        assert!(json.get("teamUntil").is_none());
+    }
+
+    #[test]
+    fn team_followup_excludes_ground_hits_expired_windows_players_and_immune_bosses() {
+        let damage = AttackDamage::encounter(7, Motion::Attack);
+        let mut rng = StdRng::seed_from_u64(1);
+        for kind in 0..4 {
+            let mut target = if kind == 2 {
+                Actor::new_player(10, Role::Swordsman, 200., 200.)
+            } else {
+                Actor::new(10, Role::Swordsman, 200., 200., 100)
+            };
+            target.knockback_immune = kind == 3;
+            target.receive_from(damage, team_impact(kind != 0), Some(1), 100, &mut rng);
+            let at = if kind == 1 { 119 } else { 101 };
+            assert!(!target.cooperative_ready(Some(2), at));
+            target.receive_from(damage, team_impact(false), Some(2), at, &mut rng);
+            assert!(target.team_hit.is_none());
+        }
+    }
+
+    #[test]
+    fn real_ally_laser_catches_a_flying_enemy_and_deduplicates_its_active_frames() {
+        let (mut world, opener) = training(Role::Monk, 150.);
+        world.targets.clear();
+        let mage = world.join("동료");
+        world.command(mage, Command::Role { role: Role::Mage });
+        let ally = world.players.get_mut(&mage).unwrap();
+        ally.x = 160.;
+        ally.y = 211.;
+        ally.direction = Direction::East;
+        let victim = stationary_enemy(&mut world, 250., 211.);
+        let mut rng = StdRng::seed_from_u64(1);
+        world.enemies.get_mut(&victim).unwrap().receive_from(
+            AttackDamage::encounter(7, Motion::Attack),
+            team_impact(true),
+            Some(opener),
+            world.tick,
+            &mut rng,
+        );
+        input(
+            &mut world,
+            mage,
+            1,
+            Some(Direction::East),
+            Some(Action::Ultimate),
+        );
+        step_until(&mut world, |world| {
+            world.enemies[&victim].team_hit.is_some()
+        });
+        assert_eq!(
+            world.enemies[&victim].team_hit.as_ref().unwrap().finisher,
+            mage
+        );
+        let hp = world.enemies[&victim].hp;
+        for _ in 0..12 {
+            world.step(assets());
+        }
+        assert_eq!(world.enemies[&victim].hp, hp);
     }
 
     #[test]

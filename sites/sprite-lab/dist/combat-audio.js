@@ -1,4 +1,4 @@
-const COMBAT_SOUND = Object.freeze({ HIT: "hit", CRITICAL: "critical", MISS: "miss", SKILL: "skill", WARNING: "warning" });
+const COMBAT_SOUND = Object.freeze({ HIT: "hit", CRITICAL: "critical", MISS: "miss", SKILL: "skill", WARNING: "warning", TEAM: "team" });
 
 class CombatAudio {
   enabled = true;
@@ -63,7 +63,17 @@ class CombatAudio {
   play(sound) {
     if (!this.enabled || this.context?.state !== "running") return;
     const time = this.context.currentTime;
+    if (sound === COMBAT_SOUND.TEAM) {
+      if (time < (this.lastTeamAt ?? -Infinity) + .08) return;
+      this.lastTeamAt = time;
+    }
     switch (sound) {
+      case COMBAT_SOUND.TEAM:
+        this.tone(time, .13, 196, 65, .22, "triangle");
+        this.air(time, .10, 2800, .20);
+        this.tone(time + .025, .16, 660, 880, .12);
+        this.tone(time + .085, .19, 990, 1320, .09);
+        break;
       case COMBAT_SOUND.HIT:
         this.tone(time, .115, 138, 51, .28, "triangle");
         this.air(time, .083, 1500, .25);
