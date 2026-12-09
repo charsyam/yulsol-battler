@@ -21573,7 +21573,7 @@
             "ultimate": {
               "label": "필살기",
               "loop": false,
-              "name": "그림자 돌진",
+              "name": "은신",
               "fxLayer": "front",
               "sheet": "assassin/south/ultimate/sheet.png",
               "fxSheet": "assassin/south/ultimate/fx-sheet.png",
@@ -22452,7 +22452,7 @@
             "ultimate": {
               "label": "필살기",
               "loop": false,
-              "name": "그림자 돌진",
+              "name": "은신",
               "fxLayer": "behind",
               "sheet": "assassin/north/ultimate/sheet.png",
               "fxSheet": "assassin/north/ultimate/fx-sheet.png",
@@ -23331,7 +23331,7 @@
             "ultimate": {
               "label": "필살기",
               "loop": false,
-              "name": "그림자 돌진",
+              "name": "은신",
               "fxLayer": "front",
               "sheet": "assassin/west/ultimate/sheet.png",
               "fxSheet": "assassin/west/ultimate/fx-sheet.png",
@@ -24210,7 +24210,7 @@
             "ultimate": {
               "label": "필살기",
               "loop": false,
-              "name": "그림자 돌진",
+              "name": "은신",
               "fxLayer": "front",
               "sheet": "assassin/east/ultimate/sheet.png",
               "fxSheet": "assassin/east/ultimate/fx-sheet.png",

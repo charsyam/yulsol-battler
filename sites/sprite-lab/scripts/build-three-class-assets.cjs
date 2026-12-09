@@ -57,7 +57,7 @@ const names={idle:'대기',walk:'걷기',dash:'대시',attack:'공격',hit:'피�
      f.restore();
     }
    }
-   action.name=rawAction.name=motion==='attack'?(role==='summoner'?'마력탄':role==='assassin'?'쌍단검':'방패 타격'):motion==='ultimate'?(role==='summoner'?'정령 소환':role==='assassin'?'그림자 돌진':'방패 돌진'):names[motion];action.sheet=rawAction.sheet=folder+'/sheet.png';
+   action.name=rawAction.name=motion==='attack'?(role==='summoner'?'마력탄':role==='assassin'?'쌍단검':'방패 타격'):motion==='ultimate'?(role==='summoner'?'정령 소환':role==='assassin'?'은신':'방패 돌진'):names[motion];action.sheet=rawAction.sheet=folder+'/sheet.png';
    fs.writeFileSync(path.join(root,action.sheet),strip.toBuffer('image/png'));
    if(action.fxSheet){action.fxSheet=rawAction.fxSheet=folder+'/fx-sheet.png';fs.writeFileSync(path.join(root,action.fxSheet),fx.toBuffer('image/png'));}
    raw.directions[direction].actions[motion]=rawAction;

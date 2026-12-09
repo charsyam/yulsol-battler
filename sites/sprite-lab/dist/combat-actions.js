@@ -19,8 +19,7 @@ function combatStrikeShape(actor, direction, scale = 1, basicScale = 1.45) {
   } else if (actor.role === "saint") {
     if (basic) [radius, degrees] = [50, 45];
   } else if (actor.role === "assassin") {
-    if (basic) [radius, degrees] = [32, 32];
-    else if (actor.motion === ACTION.ULTIMATE) [radius, degrees] = [45, 32];
+    if (basic) [radius, degrees] = [26, 28];
   } else if (actor.role === "guardian") {
     if (basic) [radius, degrees] = [42, 45];
     else if (actor.motion === ACTION.ULTIMATE) [radius, degrees] = [52, 50];
@@ -275,11 +274,11 @@ class DivineProtectionAction extends BattleAction {
 }
 
 class ChargeStrikeAction extends WindupMeleeAction {
-  constructor(role) { super(ACTION.ULTIMATE, { cooldown: 2000 }); this.role = role; this.clips = new WeakMap(); }
+  constructor() { super(ACTION.ULTIMATE, { cooldown: 2000 }); this.clips = new WeakMap(); }
   clip(actions) {
     if (!this.clips.has(actions)) {
       const source = actions[ACTION.ULTIMATE], durations = [40,45,50,55,65,70,75,90];
-      this.clips.set(actions, { ...source, name: this.role === "assassin" ? "그림자 돌진" : "방패 돌진",
+      this.clips.set(actions, { ...source, name: "방패 돌진",
         frames: source.frames.map((frame,pose) => ({ ...frame, ms: durations[pose], fx: false,
           boxes: { ...frame.boxes, hitbox: pose >= 1 && pose < 6 ? { x:-1,y:-1,width:2,height:2 } : null } })) });
     }
@@ -287,13 +286,13 @@ class ChargeStrikeAction extends WindupMeleeAction {
   }
   step(world,actor,elapsed) {
     const travel = Math.max(0, Math.min(actor.sequence.elapsed + elapsed, combatPacing.animationTime(310)) - actor.sequence.elapsed);
-    if (travel) world.move(actor, combatPacing.realTime(travel), { rush:true, speedMultiplier: this.role === "assassin" ? 4.8 : 3.2, sweep:true });
+    if (travel) world.move(actor, combatPacing.realTime(travel), { rush:true, speedMultiplier: 3.2, sweep:true });
     return true;
   }
-  knockbackForHit() { return this.role === "guardian" ? 52 : 24; }
+  knockbackForHit() { return 52; }
   drawEffect(world,actor,surface) {
     const shape = combatStrikeShape(actor,world.directionVector(actor.direction),world.attackRangeScale?.(actor) ?? 1);
-    if (shape && actor.pose >= 1 && actor.pose < 6) drawStrikeShape(surface,shape,this.role);
+    if (shape && actor.pose >= 1 && actor.pose < 6) drawStrikeShape(surface,shape,"guardian");
   }
 }
 
@@ -301,6 +300,12 @@ class SummonSpiritAction extends DivineProtectionAction {
   constructor() { super(); this.cooldown = 6000; }
   clip(actions) { const clip = super.clip(actions); clip.name = "정령 소환"; return clip; }
   start(world,actor) { callSpirits(actor,1,6000); }
+  invulnerable() { return false; }
+}
+
+class StealthAction extends DivineProtectionAction {
+  clip(actions) { const clip=super.clip(actions);clip.name="은신";return clip; }
+  start(world,actor) { actor.stealthMs=3000; }
   invulnerable() { return false; }
 }
 
@@ -908,7 +913,7 @@ class SanctuaryAction extends GroundSuperAction {
 
 class ShadowDanceAction extends GroundSuperAction {
   constructor() {
-    super(ACTION.SHADOW_DANCE,{ name:"그림자 난무",rx:62,ry:42,strike:3,fade:8,knockback:32,
+    super(ACTION.SHADOW_DANCE,{ name:"그림자 난무",rx:52,ry:35,strike:3,fade:8,knockback:32,
       poses:[[0,55],[1,55],[2,60],[4,65],[5,65],[6,65],[4,65],[6,65],[7,80],[0,100]] });
   }
   drawGround(world,actor,surface) {
@@ -1015,8 +1020,8 @@ class SwordsmanCombat extends CharacterCombat {
 }
 
 const characterCombat = Object.freeze({
-  assassin: new CharacterCombat({ superMove: ACTION.SHADOW_DANCE, overrides: [new ChargeStrikeAction("assassin")] }),
-  guardian: new CharacterCombat({ superMove: ACTION.AEGIS, overrides: [new ChargeStrikeAction("guardian")] }),
+  assassin: new CharacterCombat({ superMove: ACTION.SHADOW_DANCE, overrides: [new StealthAction()] }),
+  guardian: new CharacterCombat({ superMove: ACTION.AEGIS, overrides: [new ChargeStrikeAction()] }),
   summoner: new CharacterCombat({ superMove: ACTION.SPIRIT_LEGION, overrides: [
     new SummonSpiritAction(),
     new ProjectileAction(ACTION.ATTACK),

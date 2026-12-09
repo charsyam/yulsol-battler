@@ -652,6 +652,7 @@ class OnlineBattle {
     actor.rollProgress = Math.min(1, view.motionMs / rollTravelMs);
     actor.onlineImmune = view.immune;
     actor.protectionMs = view.protectionMs ?? 0;
+    actor.stealthMs = view.stealthMs ?? 0;
     actor.guardMs = view.guardMs ?? 0;
     actor.summonMs = view.summonMs ?? 0;
     actor.summonCount = view.summonCount ?? 0;

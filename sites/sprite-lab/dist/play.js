@@ -251,7 +251,7 @@ function paintTarget({ x, y, flash }) {
 }
 
 const profiles = {
-  assassin: {str:6,int:2,luck:10,speed:106,mp:68,armor:1,ward:1,attack:1,ultimate:2,[ACTION.SHADOW_DANCE]:1.3},
+  assassin: {str:7,int:2,luck:10,speed:106,mp:68,armor:1,ward:1,attack:1,ultimate:2,[ACTION.SHADOW_DANCE]:1.3},
   guardian: {str:5,int:2,luck:3,speed:72,mp:80,armor:5,ward:3,attack:1,ultimate:1.6,[ACTION.AEGIS]:1.2},
   summoner: {str:2,int:5,luck:5,speed:84,mp:120,armor:1,ward:3,attack:1,ultimate:1,[ACTION.SPIRIT_LEGION]:1.4},
   archer: {str:6,int:2,luck:7,speed:92,mp:80,armor:1,ward:2,attack:1,ultimate:2,[ACTION.ARROW_RAIN]:1.3},
@@ -1046,6 +1046,7 @@ function drawActor(actor) {
     fill(ctx, "#b6a77b", x + 6 + scatter, y + 1, 3, 1);
   }
   if (actor.flash > 0 && Math.floor(actor.flash / 42) % 2) ctx.globalAlpha = .7;
+  if (actor.stealthMs > 0) ctx.globalAlpha *= .3;
   if (actor.motion === ACTION.ROLL && actor.rollProgress < 1) {
     ctx.save();
     ctx.translate(x, y - 14);
@@ -1068,6 +1069,10 @@ function drawActor(actor) {
   }
   ctx.globalAlpha = 1;
   drawClassCompanions(actor,x,y);
+  if (actor.stealthMs > 0) {
+    ctx.save();ctx.fillStyle="#d3b5ee";ctx.font="bold 8px sans-serif";ctx.textAlign="center";
+    ctx.fillText("은신",x,y-49);ctx.restore();
+  }
   if (actor.protectionMs > 0) {
     ctx.save();
     ctx.beginPath();
@@ -2266,6 +2271,11 @@ function attackDirection(enemy) {
 }
 
 function updateEnemy(enemy, elapsed, index) {
+  if(player.stealthMs>0) {
+    enemy.waypoint=null;
+    walk(enemy,{x:0,y:0,direction:enemy.direction},elapsed,combatPacing.enemyMoveSpeed(enemy));
+    return;
+  }
   if (enemy.recoveryIn > 0) return;
   const encounters = enemy.encounter?.patterns;
   const directPath = clearPath(enemy, player);
@@ -2433,6 +2443,7 @@ function advanceBattle(elapsed) {
     actor.flash = Math.max(0, actor.flash - animationTime);
     actor.immune = Math.max(0, actor.immune - elapsed);
     actor.protectionMs = Math.max(0, (actor.protectionMs ?? 0) - elapsed);
+    actor.stealthMs = actor.hp ? Math.max(0,(actor.stealthMs ?? 0)-elapsed) : 0;
     actor.guardMs = Math.max(0, (actor.guardMs ?? 0) - elapsed);
     advanceSpirits(actor,elapsed);
     actor.readyIn -= elapsed;

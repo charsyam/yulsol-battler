@@ -427,7 +427,7 @@ pub(super) struct Threat {
     area: Area,
     active_area: Option<Area>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    target: Option<u32>,
+    pub(super) target: Option<u32>,
     #[serde(skip)]
     traveled: f32,
 }
@@ -546,6 +546,9 @@ impl Actor {
         direct: Direction,
         layout: &ArenaLayout,
     ) -> bool {
+        if target.hp == 0 || target.stealth_ms > 0 {
+            return false;
+        }
         let Some(encounter) = self.encounter else {
             return false;
         };
@@ -611,7 +614,11 @@ pub(super) fn strike(
     if actor.motion == Motion::EnemySeal {
         if actor.pose == 4 && !actor.launched {
             actor.launched = true;
-            if let Some(victim) = threat.target.and_then(|id| victims.get_mut(&id)) {
+            if let Some(victim) = threat
+                .target
+                .and_then(|id| victims.get_mut(&id))
+                .filter(|victim| victim.stealth_ms == 0)
+            {
                 let direction = Direction::toward(victim.x - actor.x, victim.y - actor.y);
                 let damage = AttackDamage::encounter(warning.damage, actor.motion);
                 victim.receive_attack(damage, Impact::Seal(direction), tick, rng);

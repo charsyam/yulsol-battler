@@ -302,8 +302,8 @@ impl Motion {
         let (rx, ry, strike, fade, frames): (f32, f32, usize, usize, &'static [(usize, u16)]) =
             match self {
                 Self::ShadowDance => (
-                    62.,
-                    42.,
+                    52.,
+                    35.,
                     3,
                     8,
                     &[
@@ -648,6 +648,8 @@ pub struct Actor {
     ultimate_ms: u32,
     protection_ms: u32,
     #[serde(skip_serializing_if = "is_zero")]
+    stealth_ms: u32,
+    #[serde(skip_serializing_if = "is_zero")]
     guard_ms: u32,
     #[serde(skip_serializing_if = "is_zero")]
     summon_ms: u32,
@@ -844,6 +846,7 @@ impl Actor {
             pvp_score: None,
             ultimate_ms: 0,
             protection_ms: 0,
+            stealth_ms: 0,
             guard_ms: 0,
             summon_ms: 0,
             summon_count: 0,
@@ -983,6 +986,11 @@ impl Actor {
                 if self.role == Role::Summoner {
                     self.ultimate_ms = 6000;
                     self.call_spirits(1, 6000);
+                    return;
+                }
+                if self.role == Role::Assassin {
+                    self.ultimate_ms = 6000;
+                    self.stealth_ms = 3000;
                     return;
                 }
                 self.ultimate_ms = 2000;
@@ -1152,6 +1160,10 @@ impl Actor {
         self.rest = (self.rest - STEP).max(0.);
         self.ultimate_ms = self.ultimate_ms.saturating_sub(STEP.round() as u32);
         self.protection_ms = self.protection_ms.saturating_sub(STEP.round() as u32);
+        self.stealth_ms = self.stealth_ms.saturating_sub(STEP.round() as u32);
+        if self.hp == 0 {
+            self.stealth_ms = 0;
+        }
         self.guard_ms = self.guard_ms.saturating_sub(STEP.round() as u32);
         self.summon_ms = self.summon_ms.saturating_sub(STEP.round() as u32);
         self.summon_pulse_ms = self.summon_pulse_ms.saturating_sub(STEP.round() as u32);
@@ -1209,18 +1221,10 @@ impl Actor {
         let rising = self.rising_strike()
             && self.motion_ms >= 60. * 1.15 * RISING_SLASH_TIME_SCALE
             && self.motion_ms < 180. * 1.15 * RISING_SLASH_TIME_SCALE;
-        let charging = matches!(self.role, Role::Assassin | Role::Guardian)
-            && self.motion == Motion::Ultimate
-            && self.motion_ms < 310.;
+        let charging =
+            self.role == Role::Guardian && self.motion == Motion::Ultimate && self.motion_ms < 310.;
         let walking = if charging {
-            Some((
-                self.direction,
-                if self.role == Role::Assassin {
-                    4.8
-                } else {
-                    3.2
-                },
-            ))
+            Some((self.direction, 3.2))
         } else if rising {
             Some((self.direction, 5.8 / RISING_SLASH_TIME_SCALE))
         } else if self.motion.rush() {
@@ -1478,6 +1482,7 @@ impl Actor {
             && (!player || tick >= self.stagger_until || basic_knockback);
         if self.hp == 0 {
             self.start(Motion::Down, self.direction);
+            self.stealth_ms = 0;
             self.defeated_at = tick;
             self.jump_ms = None;
             self.lift_ms = None;
@@ -1933,6 +1938,7 @@ impl World {
                 actor.summon_count = 0;
                 actor.summon_target = None;
                 actor.guard_ms = 0;
+                actor.stealth_ms = 0;
                 actor.refresh_player_profile();
                 actor.combo = None;
                 actor.start(Motion::Idle, actor.direction);
@@ -2151,16 +2157,27 @@ impl World {
         }
         for enemy in self.enemies.values_mut() {
             let mut heading = None;
+            if enemy
+                .threat
+                .and_then(|threat| threat.target)
+                .is_some_and(|id| {
+                    self.players
+                        .get(&id)
+                        .is_none_or(|actor| actor.hp == 0 || actor.stealth_ms > 0)
+                })
+            {
+                enemy.start(Motion::Idle, enemy.direction);
+            }
             if enemy.hp > 0
                 && enemy.motion.looping()
-                && let Some(target) =
-                    self.players
-                        .values()
-                        .filter(|actor| actor.hp > 0)
-                        .min_by(|a, b| {
-                            distance_sq(enemy.x, enemy.y, a.x, a.y)
-                                .total_cmp(&distance_sq(enemy.x, enemy.y, b.x, b.y))
-                        })
+                && let Some(target) = self
+                    .players
+                    .values()
+                    .filter(|actor| actor.hp > 0 && actor.stealth_ms == 0)
+                    .min_by(|a, b| {
+                        distance_sq(enemy.x, enemy.y, a.x, a.y)
+                            .total_cmp(&distance_sq(enemy.x, enemy.y, b.x, b.y))
+                    })
             {
                 let (dx, dy) = (target.x - enemy.x, target.y - enemy.y);
                 let direct = Direction::toward(dx, dy);
@@ -2942,8 +2959,6 @@ impl AttackFrame<'_> {
                         Some(29.)
                     } else if actor.motion == Motion::Ultimate && actor.role == Role::Guardian {
                         Some(52.)
-                    } else if actor.motion == Motion::Ultimate && actor.role == Role::Assassin {
-                        Some(24.)
                     } else if rising {
                         Some(52.)
                     } else if dash {
@@ -5392,7 +5407,7 @@ mod tests {
 
     #[test]
     fn new_charge_skills_advance_hit_forward_once_and_leave_rear_targets_alone() {
-        for role in [Role::Assassin, Role::Guardian] {
+        for role in [Role::Guardian] {
             let (mut world, id) = training(role, 150.);
             world.targets.clear();
             let ahead = stationary_enemy(&mut world, 192., 211.);
@@ -5418,6 +5433,114 @@ mod tests {
             );
             assert_eq!(world.enemies[&behind].hp, 200);
         }
+    }
+
+    #[test]
+    fn assassin_stealth_costs_mana_lasts_three_seconds_and_keeps_attacks_available() {
+        let (mut world, id) = training(Role::Assassin, 150.);
+        let mana = world.players[&id].stats.as_ref().unwrap().mana().0;
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        let actor = &world.players[&id];
+        assert_eq!(actor.stealth_ms, 3000);
+        assert_eq!(actor.ultimate_ms, 6000);
+        assert_eq!(actor.stats.as_ref().unwrap().mana().0, mana - 12);
+        assert_eq!(actor.motion, Motion::Idle);
+        assert!(!actor.visible_immunity());
+        input(&mut world, id, 2, None, Some(Action::Ultimate));
+        assert_eq!(
+            world.players[&id].stats.as_ref().unwrap().mana().0,
+            mana - 12
+        );
+        input(&mut world, id, 3, None, Some(Action::Attack));
+        assert_eq!(world.players[&id].motion, Motion::Attack);
+        for _ in 0..60 {
+            world.step(assets());
+        }
+        assert!(world.players[&id].stealth_ms > 0);
+        for _ in 0..32 {
+            world.step(assets());
+        }
+        assert_eq!(world.players[&id].stealth_ms, 0);
+        assert!(world.players[&id].ultimate_ms > 0);
+    }
+
+    #[test]
+    fn monsters_stop_chasing_stealth_then_resume_or_choose_a_visible_teammate() {
+        for cooperative in [false, true] {
+            let (mut world, id) = training(Role::Assassin, 216.);
+            let ally = cooperative.then(|| world.join("동료"));
+            if let Some(ally) = ally {
+                let actor = world.players.get_mut(&ally).unwrap();
+                actor.x = 90.;
+                actor.y = 211.;
+            }
+            let enemy = stationary_enemy(&mut world, 300., 211.);
+            world.enemies.get_mut(&enemy).unwrap().speed = 50.;
+            input(&mut world, id, 1, None, Some(Action::Ultimate));
+            for _ in 0..10 {
+                world.step(assets());
+            }
+            let mob = &world.enemies[&enemy];
+            if cooperative {
+                assert!(mob.x < 300.);
+                assert_eq!(mob.motion, Motion::Walk);
+            } else {
+                assert_eq!(mob.x, 300.);
+                assert_eq!(mob.motion, Motion::Idle);
+            }
+            world.players.get_mut(&id).unwrap().stealth_ms = 0;
+            let before = world.enemies[&enemy].x;
+            world.step(assets());
+            assert!(world.enemies[&enemy].x < before);
+        }
+    }
+
+    #[test]
+    fn stealth_cancels_targeted_boss_seals_and_does_not_grant_damage_immunity() {
+        let (mut world, id) = training(Role::Assassin, 250.);
+        let enemy = world.id();
+        let mut boss = Encounter::RuinGuardian.spawn(enemy, 215., 211.);
+        boss.hp = boss.max_hp / 2;
+        boss.rest = 0.;
+        boss.pattern = 1;
+        assert!(boss.try_encounter_attack(
+            &world.players[&id],
+            Direction::East,
+            &world.arena.layout
+        ));
+        assert_eq!(boss.motion, Motion::EnemySeal);
+        world.enemies.insert(enemy, boss);
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        world.step(assets());
+        assert!(world.enemies[&enemy].threat.is_none());
+        let boss = world.enemies.get_mut(&enemy).unwrap();
+        boss.rest = 0.;
+        assert!(!boss.try_encounter_attack(
+            &world.players[&id],
+            Direction::East,
+            &world.arena.layout
+        ));
+        let actor = world.players.get_mut(&id).unwrap();
+        let hp = actor.hp;
+        assert!(actor.damage(7, Impact::Normal(Direction::East), world.tick));
+        assert_eq!(actor.hp, hp - 7);
+        actor.apply_damage(actor.hp, Impact::Normal(Direction::East), world.tick);
+        assert_eq!(actor.stealth_ms, 0);
+    }
+
+    #[test]
+    fn assassin_basic_is_stronger_but_no_longer_reaches_the_previous_outer_range() {
+        let (mut world, id) = training(Role::Assassin, 150.);
+        world.targets.clear();
+        let mut settings = world.settings;
+        settings.combat.critical_per_luck = 0.;
+        world.set_settings(settings);
+        let near = stationary_enemy(&mut world, 176., 211.);
+        let far = stationary_enemy(&mut world, 195., 211.);
+        input(&mut world, id, 1, None, Some(Action::Attack));
+        step_until(&mut world, |world| world.enemies[&near].hp < 200);
+        assert_eq!(world.enemies[&near].hp, 195);
+        assert_eq!(world.enemies[&far].hp, 200);
     }
 
     #[test]

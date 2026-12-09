@@ -496,12 +496,12 @@ impl Assets {
                     }
                     clips.insert((role, direction, Motion::Ultimate), cannon);
                 }
-                if role == Role::Saint {
+                if matches!(role, Role::Saint | Role::Assassin) {
                     let source = &clips[&(role, direction, Motion::Ultimate)];
                     let protection = Clip::retimed(source, &[50, 50, 50, 50], false);
                     clips.insert((role, direction, Motion::Ultimate), protection);
                 }
-                if matches!(role, Role::Assassin | Role::Guardian) {
+                if role == Role::Guardian {
                     let source = &clips[&(role, direction, Motion::Ultimate)];
                     let mut charge =
                         Clip::retimed(source, &[40, 45, 50, 55, 65, 70, 75, 90], false);

@@ -173,6 +173,7 @@ class OnlinePrediction {
         state.ultimateMs = 6000;
         return;
       }
+      if(state.role === "assassin") { state.stealthMs=3000;state.ultimateMs=6000;return; }
       if(state.role === "summoner") {
         callSpirits(state,1,6000);state.ultimateMs=6000;return;
       }
@@ -210,6 +211,7 @@ class OnlinePrediction {
       state.motionMs += step;
       state.ultimateMs -= step;
       state.protectionMs = Math.max(0, (state.protectionMs ?? 0) - step);
+      state.stealthMs = Math.max(0,(state.stealthMs ?? 0)-step);
       state.guardMs = Math.max(0,(state.guardMs ?? 0)-step);
       state.summonMs = Math.max(0,(state.summonMs ?? 0)-step);
       state.summonPulseMs = Math.max(0,(state.summonPulseMs ?? 0)-step);
@@ -256,7 +258,7 @@ class OnlinePrediction {
       const rising = ["swordsman", "monk"].includes(state.role) && state.motion === ACTION.ULTIMATE
         && state.motionMs >= combatPacing.realTime(60 * risingSlashTimeScale)
         && state.motionMs < combatPacing.realTime(180 * risingSlashTimeScale);
-      const charging = ["assassin","guardian"].includes(state.role) && state.motion === ACTION.ULTIMATE && state.motionMs < 310;
+      const charging = state.role === "guardian" && state.motion === ACTION.ULTIMATE && state.motionMs < 310;
       const rush = onlineRush(state.motion) || rising || charging;
       const rolling = state.motion === ACTION.ROLL && state.motionMs < rollTravelMs;
       const airborne = state.jumpMs !== null;
@@ -265,7 +267,7 @@ class OnlinePrediction {
       if (direction) {
         const [dx, dy] = vectors[direction];
         const stride = airborne ? onlineJumpSpeed : 1;
-        const speedMultiplier = charging ? (state.role === "assassin" ? 4.8 : 3.2) : rising ? 5.8 / risingSlashTimeScale : rush ? kit.dash.speedMultiplier : rolling ? onlineRollSpeed : stride;
+        const speedMultiplier = charging ? 3.2 : rising ? 5.8 / risingSlashTimeScale : rush ? kit.dash.speedMultiplier : rolling ? onlineRollSpeed : stride;
         const distance = state.speed * speedMultiplier * surgeScale * step / 1000;
         advanceOnlinePosition(state, dx * distance, dy * distance, surgeScale > 1);
       }

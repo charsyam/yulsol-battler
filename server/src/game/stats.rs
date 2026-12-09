@@ -98,7 +98,7 @@ impl Role {
             },
             Self::Assassin => &RoleProfile {
                 attributes: Attributes {
-                    strength: 6,
+                    strength: 7,
                     intelligence: 2,
                     luck: 10,
                     armor: 1,
@@ -467,7 +467,6 @@ impl AttackDamage {
             // Rising slash trades burst damage for its advance, lift, and knockback.
             Motion::Ultimate if player && role == Role::Swordsman => (basic * 9 + 2) / 5,
             Motion::Ultimate if player && role == Role::Archer => basic * 2,
-            Motion::Ultimate if player && role == Role::Assassin => basic * 2,
             Motion::Ultimate if player && role == Role::Guardian => (basic * 8 + 2) / 5,
             Motion::Ultimate => basic * 3,
             Motion::Whirlwind if player && role == Role::Swordsman => (basic * 3 + 1) / 2,
