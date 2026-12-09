@@ -138,7 +138,10 @@ class OnlinePrediction {
 
   action(state, action, heading) {
     if (!this.canPay(state, action)) return;
-    if (action === ACTION.ATTACK && (state.comboNext || comboSteps.has(state.motion))) return;
+    if (action === ACTION.ATTACK && (state.comboNext || comboSteps.has(state.motion))) {
+      if(state.comboConfirmed&&state.comboNext&&(state.comboWindowMs??0)>0)state.comboRequested=true;
+      return;
+    }
     const free = onlineFree(state);
     const canEscape = free || state.motion === ACTION.HIT || state.motion === ACTION.KNOCKBACK;
     let motion;
@@ -197,6 +200,8 @@ class OnlinePrediction {
       state.comboNext = comboSteps.get(motion)?.next ?? null;
       state.comboHeading = state.direction;
       state.comboConfirmed = false;
+      state.comboRequested = false;
+      state.comboWindowMs = 0;
       state.comboMs = 0;
       state.castSpread = state.growthMs > 0 && !comboSteps.get(motion)?.air && motion !== characterCombat[state.role].superMove
         && characterCombat[state.role].action(motion).attack;
@@ -220,19 +225,26 @@ class OnlinePrediction {
       state.launchCooldownMs -= step;
       state.growthMs -= step;
       state.surgeMs = Math.max(0, state.surgeMs - step);
+      if(state.comboConfirmed){
+        state.comboWindowMs=Math.max(0,(state.comboWindowMs??0)-step);
+        if(!state.comboWindowMs&&!state.comboRequested){state.comboNext=null;state.comboConfirmed=false;}
+      }
       if (state.comboConfirmed && state.comboNext) {
         state.comboMs = Math.max(0, state.comboMs - step);
-        if (!state.comboMs) {
+        if (!state.comboMs && state.comboRequested) {
           state.motion = state.comboNext;
           state.motionMs = 0;
           state.direction = state.comboHeading ?? state.direction;
           const combo = comboSteps.get(state.motion);
           state.comboNext = combo.next ?? null;
           state.comboConfirmed = false;
+          state.comboRequested = false;
+          state.comboWindowMs = 0;
           state.castSpread = state.growthMs > 0 && !combo.air;
         }
       }
       advanceTerrainHeight(state,step,obstacles);
+      if(state.jumpMs===null&&comboSteps.get(state.motion)?.air){state.comboNext=null;state.comboConfirmed=false;state.comboRequested=false;state.comboWindowMs=0;}
       if(state.jumpMs===null && state.motion===ACTION.JUMP){state.motion=ACTION.IDLE;state.motionMs=0;}
       if (!onlineFree(state) && state.motion !== ACTION.DOWN) {
         const timing = onlineMotionTiming(state);

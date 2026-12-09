@@ -1944,8 +1944,11 @@ function renderComboFeedback() {
   const step = comboSteps.get(playerCombo.action);
   comboFeedback.hidden = !step;
   if (!step) return;
+  const attackKey=playKeyboard.label(ACTION.ATTACK);
   let text = (step.index + 1) + "/3 " + step.name;
-  if (step.next) text += " · 적중 시 자동 연계";
+  if (step.next) text += playerCombo.requested?" · 다음 타 입력됨":playerCombo.cast?.hit
+    ? " · "+attackKey+"를 눌러 다음 타 · "+(Math.ceil((playerCombo.windowMs??0)/100)/10).toFixed(1)+"초"
+    : " · 적중 후 "+attackKey+"를 다시 눌러 연계";
   if (comboFeedback.textContent !== text) comboFeedback.textContent = text;
 }
 
@@ -2441,7 +2444,7 @@ function advanceRecovery(elapsed) {
 function moveReaction(actor, elapsed) {
   if (actor.air?.terrain) {
     advanceTerrainHeight(actor,combatPacing.realTime(elapsed),obstacles);
-    if(actor.jumpMs==null){actor.air=null;if(actor.motion===ACTION.JUMP&&actor.sequence)endSequence(actor);if(actor===player)refreshAttackButtons();}
+    if(actor.jumpMs==null){actor.air=null;if(actor===player&&comboSteps.get(playerCombo.action)?.air)resetAttackCombo();if(actor.motion===ACTION.JUMP&&actor.sequence)endSequence(actor);if(actor===player)refreshAttackButtons();}
     else actor.air.elapsed=combatPacing.animationTime(actor.jumpMs);
   } else if (actor.air) {
     actor.air.elapsed += elapsed;
@@ -2531,6 +2534,7 @@ function renderAttackGrowthStatus() {
 }
 
 function advanceBattle(elapsed) {
+  if(comboSteps.get(playerCombo.action)?.air&&!player.air)resetAttackCombo();
   const follow = playerCombo.advance(elapsed);
   if (follow && !result) {
     if (player.sequence) endSequence(player);
@@ -2673,7 +2677,14 @@ function playerAttack(button) {
     attackFeedback.textContent = "이 직업의 초필살기는 준비 중입니다.";
     return;
   }
-  if (button === ACTION.ATTACK && playerCombo.action) return;
+  if (button === ACTION.ATTACK && playerCombo.action) {
+    if(comboSteps.get(playerCombo.action)?.air&&!player.air)resetAttackCombo();
+    else {
+      if(playerCombo.request())attackFeedback.textContent="다음 타 입력됨";
+      else if(!playerCombo.cast?.hit)attackFeedback.textContent="앞 타가 적중한 뒤 다시 눌러 주세요";
+      return;
+    }
+  }
   if (desired === ACTION.AIR_ATTACK && player.air?.comboUsed) return;
   const action = clipFor(player, desired) ? desired : button;
   if (!clipFor(player, action)) return;

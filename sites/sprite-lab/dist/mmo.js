@@ -616,7 +616,7 @@ class OnlineBattle {
       if (button.title !== title) button.title = title;
       const shown = comboSteps.has(local?.motion) ? ACTION.ATTACK : local?.motion;
       button.toggleAttribute("data-active", shown === action);
-      button.toggleAttribute("data-queued", action === ACTION.ATTACK && Boolean(local?.comboConfirmed && local?.comboNext));
+      button.toggleAttribute("data-queued", action === ACTION.ATTACK && Boolean(local?.comboRequested && local?.comboNext));
       const label = button.querySelector(".skill-cooldown");
       if (label) {
         label.hidden = !wait;
@@ -651,7 +651,10 @@ class OnlineBattle {
     comboFeedback.hidden = !step && !next;
     if (comboFeedback.hidden) return;
     const stage = step ? (step.index + 1) + "/3 " + step.name : "다음 동작 · " + next.name;
-    const timing = next || step?.next ? " · 적중 시 자동 연계" : "";
+    const attackKey=playKeyboard.label(ACTION.ATTACK);
+    const timing = next || step?.next ? local?.comboRequested?" · 다음 타 입력됨":local?.comboConfirmed
+      ? " · "+attackKey+"를 눌러 다음 타 · "+(Math.ceil((local.comboWindowMs??0)/100)/10).toFixed(1)+"초"
+      : " · 적중 후 "+attackKey+"를 다시 눌러 연계" : "";
     const text = stage + timing;
     if (comboFeedback.textContent !== text) comboFeedback.textContent = text;
   }

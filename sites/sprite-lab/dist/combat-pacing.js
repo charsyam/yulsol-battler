@@ -9,6 +9,7 @@ class CombatPacing {
   stormDropInterval = 60000;
   comboFollowSpeed = .9;
   comboLinkDelay = 100;
+  comboInputWindow = 800;
   mobileComboInterval = 4 * 1000 / 30;
   encounterRecovery = 1000;
   launchCooldown = 1500;

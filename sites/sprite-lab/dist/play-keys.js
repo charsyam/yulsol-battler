@@ -214,7 +214,7 @@ class PlayKeyBindings {
     const directions = ["north", "west", "south", "east"].map(direction => this.label(direction)).join(" · ");
     const roll = this.online ? " · " + this.label(ACTION.ROLL) + "로 구르기" : "";
     document.querySelector("#play-keys").textContent = "이동 " + directions + " · 같은 방향 두 번으로 대시"
-      + roll + " · " + this.label(ACTION.JUMP) + "로 점프 · " + this.label(ACTION.ATTACK) + " 적중 시 자동 3연타";
+      + roll + " · " + this.label(ACTION.JUMP) + "로 점프 · " + this.label(ACTION.ATTACK) + " 적중 후 다시 눌러 3연타";
     document.querySelector("#online-message").placeholder = this.label("chat") + "로 채팅";
     document.querySelector("#sword-combos").textContent = "대시 중 " + this.label(ACTION.ATTACK)
       + "로 돌진 베기 · 점프 중 " + this.label(ACTION.ATTACK) + "로 내려 베기 · 휠윈드 중 이동 가능";

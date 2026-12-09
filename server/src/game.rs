@@ -74,6 +74,7 @@ pub(crate) const COMBO_FOLLOW_SPEED: f32 = 0.9;
 const AIR_BOLT_FLIGHT: f32 = 18.;
 const COMBO_BOLT_SPEED: f32 = 440.;
 const COMBO_LINK_TICKS: u64 = 3;
+const COMBO_INPUT_TICKS: u64 = 24;
 pub(crate) const LASER_CANNON_FRAMES: [u16; 8] = [65, 70, 75, 75, 95, 95, 90, 100];
 pub(crate) const RISING_SLASH_TIME_SCALE: f32 = 1.5;
 pub(crate) const RISING_SLASH_FRAMES: [u16; 4] = [60, 100, 140, 120];
@@ -517,6 +518,8 @@ struct Combo {
     motion: Motion,
     heading: Direction,
     follow_at: Option<u64>,
+    expires_at: Option<u64>,
+    requested: bool,
     flying: bool,
     finished: bool,
 }
@@ -525,6 +528,7 @@ impl Combo {
     fn confirm(&mut self, tick: u64) {
         if self.motion.combo_next().is_some() {
             self.follow_at.get_or_insert(tick + COMBO_LINK_TICKS);
+            self.expires_at.get_or_insert(tick + COMBO_INPUT_TICKS);
         }
     }
 }
@@ -690,6 +694,10 @@ pub struct Actor {
     combo_heading: Option<Direction>,
     combo_ms: u32,
     combo_confirmed: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    combo_requested: bool,
+    #[serde(skip_serializing_if = "is_zero")]
+    combo_window_ms: u32,
     hit_event: u32,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     hit_critical: bool,
@@ -889,6 +897,8 @@ impl Actor {
             combo_heading: None,
             combo_ms: 0,
             combo_confirmed: false,
+            combo_requested: false,
+            combo_window_ms: 0,
             hit_event: 0,
             hit_critical: false,
             growth_until: 0,
@@ -967,8 +977,23 @@ impl Actor {
         }
         let free = self.motion.looping();
         let heading = heading.unwrap_or(self.direction);
-        if matches!(action, Action::Attack) && self.combo.is_some() {
-            return;
+        if matches!(action, Action::Attack)
+            && let Some(combo) = self.combo.as_mut()
+        {
+            if combo.expires_at.is_some_and(|end| tick > end)
+                || (combo.motion.air_strike() && self.jump_ms.is_none())
+            {
+                self.combo = None;
+            } else {
+                // Only a new press after a confirmed hit can request one follow-up.
+                if combo.follow_at.is_some()
+                    && combo.expires_at.is_some_and(|end| tick <= end)
+                    && combo.motion.combo_next().is_some()
+                {
+                    combo.requested = true;
+                }
+                return;
+            }
         }
         let motion = match action {
             Action::Dash if free && self.jump_ms.is_none() => Motion::Dash,
@@ -1054,6 +1079,8 @@ impl Actor {
                     motion,
                     heading: direction,
                     follow_at: None,
+                    expires_at: None,
+                    requested: false,
                     flying: false,
                     finished: false,
                 },
@@ -1085,20 +1112,26 @@ impl Actor {
         if let Some(combo) = self.combo {
             let next = combo.motion.combo_next();
             if let Some(next) = next
+                && combo.requested
                 && combo.follow_at.is_some_and(|at| tick >= at)
+                && (!combo.motion.air_strike() || self.jump_ms.is_some())
             {
                 self.start_combo(
                     Combo {
                         motion: next,
                         follow_at: None,
+                        expires_at: None,
+                        requested: false,
                         flying: false,
                         finished: false,
                         ..combo
                     },
                     tick,
                 );
-            } else if combo.finished
-                && (next.is_none() || (combo.follow_at.is_none() && !combo.flying))
+            } else if (combo.motion.air_strike() && self.jump_ms.is_none())
+                || (!combo.requested && combo.expires_at.is_some_and(|end| tick > end))
+                || (combo.finished
+                    && (next.is_none() || (combo.follow_at.is_none() && !combo.flying)))
             {
                 self.combo = None;
             }
@@ -1111,6 +1144,11 @@ impl Actor {
             .and_then(|combo| combo.follow_at)
             .map_or(0, |at| (at.saturating_sub(tick) * 1000 / 30) as u32);
         self.combo_confirmed = self.combo.is_some_and(|combo| combo.follow_at.is_some());
+        self.combo_requested = self.combo.is_some_and(|combo| combo.requested);
+        self.combo_window_ms = self
+            .combo
+            .and_then(|combo| combo.expires_at)
+            .map_or(0, |end| (end.saturating_sub(tick) * 1000 / 30) as u32);
     }
 
     fn chain(&self) -> Option<(u32, u32)> {
@@ -3778,8 +3816,13 @@ mod tests {
         }));
     }
 
+    fn attack_press(world: &mut World, id: u32) {
+        let seq = world.players[&id].ack + 1;
+        input(world, id, seq, None, Some(Action::Attack));
+    }
+
     #[test]
-    fn one_input_automatically_lands_three_close_air_attacks_quickly() {
+    fn each_air_combo_stage_requires_its_own_press_after_a_hit() {
         for role in [Role::Swordsman, Role::Mage, Role::Monk, Role::Saint] {
             let (mut world, id) = training(role, 245.);
             world.targets.truncate(1);
@@ -3791,6 +3834,9 @@ mod tests {
                 .into_iter()
                 .enumerate()
             {
+                if index > 0 {
+                    attack_press(&mut world, id);
+                }
                 step_until(&mut world, |world| world.players[&id].motion == motion);
                 assert!(world.players[&id].jump_ms.is_some(), "{role:?} {motion:?}");
                 assert!(
@@ -3850,6 +3896,7 @@ mod tests {
         input(&mut world, id, 2, None, Some(Action::Attack));
         step_until(&mut world, |world| world.players[&id].hit_event == 1);
         world.targets[0].x += 140.;
+        attack_press(&mut world, id);
         step_until(&mut world, |world| {
             world.players[&id].motion == Motion::AirVertical
         });
@@ -3875,6 +3922,7 @@ mod tests {
         step_until(&mut world, |world| world.players[&id].hit_event == 1);
         let first_hit = world.tick;
         assert_eq!(first_hit - started, 5);
+        attack_press(&mut world, id);
         step_until(&mut world, |world| {
             world.players[&id].motion == Motion::AttackVertical
         });
@@ -3882,6 +3930,7 @@ mod tests {
         step_until(&mut world, |world| world.players[&id].hit_event == 2);
         let second_hit = world.tick;
         assert_eq!(second_hit - first_hit, 8);
+        attack_press(&mut world, id);
         step_until(&mut world, |world| {
             world.players[&id].motion == Motion::AttackLift
         });
@@ -3906,11 +3955,13 @@ mod tests {
         input(&mut world, id, 2, None, Some(Action::Attack));
         step_until(&mut world, |world| world.players[&id].hit_event == 1);
         let first_hit = world.tick;
+        attack_press(&mut world, id);
         step_until(&mut world, |world| {
             world.players[&id].motion == Motion::DashVertical
         });
         step_until(&mut world, |world| world.players[&id].combo_confirmed);
         assert!(world.players[&id].vx > 200.);
+        attack_press(&mut world, id);
         step_until(&mut world, |world| {
             world.players[&id].motion == Motion::DashLift
         });
@@ -3923,6 +3974,7 @@ mod tests {
         input(&mut world, id, 1, None, Some(Action::Attack));
         step_until(&mut world, |world| world.players[&id].hit_event == 1);
         world.targets[0].x += 140.;
+        attack_press(&mut world, id);
         step_until(&mut world, |world| {
             world.players[&id].motion == Motion::AttackVertical
         });
@@ -3931,7 +3983,7 @@ mod tests {
             world.players[&id].combo.is_none()
         });
         assert_eq!(world.players[&id].hit_event, 1);
-        input(&mut world, id, 2, None, Some(Action::Attack));
+        attack_press(&mut world, id);
         assert_eq!(world.players[&id].motion, Motion::Attack);
     }
 
@@ -3944,6 +3996,11 @@ mod tests {
             world.players[&id].motion == Motion::Idle && !world.shots.is_empty()
         });
         assert!(!world.players[&id].combo_confirmed);
+        attack_press(&mut world, id);
+        assert!(!world.players[&id].combo.unwrap().requested);
+        step_until(&mut world, |world| world.players[&id].hit_event == 1);
+        assert_ne!(world.players[&id].motion, Motion::AttackVertical);
+        attack_press(&mut world, id);
         step_until(&mut world, |world| {
             world.players[&id].motion == Motion::AttackVertical
         });
@@ -4521,10 +4578,22 @@ mod tests {
         for _ in 0..20 {
             world.step(assets());
         }
-        assert_eq!(world.players[&id].hit_event, 3);
+        assert_eq!(world.players[&id].hit_event, 1);
+        assert_eq!(world.enemies[&target_id].hp, 26);
+        assert_eq!(world.enemies[&target_id].x, 238.);
+        attack_press(&mut world, id);
+        step_until(&mut world, |world| world.players[&id].hit_event == 2);
+        attack_press(&mut world, id);
+        step_until(&mut world, |world| world.players[&id].hit_event == 3);
         assert_eq!(world.enemies[&target_id].hp, 18);
+        assert_eq!(world.enemies[&target_id].motion, Motion::Knockback);
+        world.step(assets());
         assert!(world.enemies[&target_id].x > 238.);
         assert_eq!(world.enemies[&far_id].hp, 30);
+        // Let the third hit's lift and shove settle before testing a fresh enemy swing.
+        for _ in 0..16 {
+            world.step(assets());
+        }
 
         let enemy = world.enemies.get_mut(&target_id).unwrap();
         enemy.x = 237.;
@@ -6104,6 +6173,12 @@ mod tests {
         let mut hits = 0;
         let mut arrows = 0;
         for _ in 0..80 {
+            if world.players[&id]
+                .combo
+                .is_some_and(|c| c.follow_at.is_some() && !c.requested)
+            {
+                attack_press(&mut world, id);
+            }
             let hp = world.enemies[&victim].hp;
             world.step(assets());
             hits += u8::from(world.enemies[&victim].hp < hp);
@@ -6114,6 +6189,7 @@ mod tests {
                 .count();
         }
         assert!(arrows > 0);
+        assert_eq!(world.players[&id].ack, 3);
         assert_eq!(hits, 3);
         assert_eq!(world.enemies[&victim].hp, 188);
         assert_eq!(world.players[&id].hit_event, 3);
@@ -6489,5 +6565,68 @@ mod tests {
             world.step(assets());
         }
         assert_eq!(world.players[&id].hp, 98);
+    }
+    #[test]
+    fn one_press_lands_only_one_basic_hit_for_every_role_even_with_release_packets() {
+        for role in Role::ALL {
+            let (mut world, id) = training(role, 250.);
+            world.targets.truncate(1);
+            attack_press(&mut world, id);
+            step_until(&mut world, |world| world.players[&id].hit_event == 1);
+            let repeated = world.players[&id].ack;
+            input(&mut world, id, repeated, None, Some(Action::Attack));
+            for _ in 0..27 {
+                let seq = world.players[&id].ack + 1;
+                input(&mut world, id, seq, None, None);
+                world.step(assets());
+                assert_eq!(world.players[&id].hit_event, 1, "{role:?} auto-followed");
+            }
+            assert!(world.players[&id].combo.is_none());
+        }
+    }
+
+    #[test]
+    fn early_presses_are_not_buffered_and_each_landed_stage_needs_a_new_press() {
+        for role in Role::ALL {
+            let (mut world, id) = training(role, 250.);
+            world.targets.truncate(1);
+            attack_press(&mut world, id);
+            attack_press(&mut world, id);
+            attack_press(&mut world, id);
+            for expected in 1..=3 {
+                step_until(&mut world, |world| world.players[&id].hit_event == expected);
+                for _ in 0..2 {
+                    world.step(assets());
+                    assert_eq!(world.players[&id].hit_event, expected);
+                }
+                if expected < 3 {
+                    attack_press(&mut world, id);
+                }
+            }
+            assert_eq!(world.players[&id].ack, 5);
+        }
+    }
+
+    #[test]
+    fn late_input_starts_over_and_landing_closes_the_air_followup_window() {
+        let (mut world, id) = training(Role::Swordsman, 250.);
+        world.targets.truncate(1);
+        attack_press(&mut world, id);
+        step_until(&mut world, |world| world.players[&id].hit_event == 1);
+        for _ in 0..26 {
+            world.step(assets());
+        }
+        attack_press(&mut world, id);
+        assert_eq!(world.players[&id].motion, Motion::Attack);
+        let (mut world, id) = training(Role::Swordsman, 245.);
+        world.targets.truncate(1);
+        input(&mut world, id, 1, None, Some(Action::Jump));
+        world.step(assets());
+        attack_press(&mut world, id);
+        step_until(&mut world, |world| world.players[&id].hit_event == 1);
+        step_until(&mut world, |world| world.players[&id].jump_ms.is_none());
+        assert!(world.players[&id].combo.is_none());
+        attack_press(&mut world, id);
+        assert_eq!(world.players[&id].motion, Motion::Attack);
     }
 }

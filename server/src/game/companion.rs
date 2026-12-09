@@ -149,7 +149,12 @@ impl World {
                 (target.x, target.y),
                 16. + npc.ground_elevation,
             );
-            if npc.motion.looping() {
+            if npc
+                .combo
+                .is_some_and(|combo| combo.follow_at.is_some() && !combo.requested)
+            {
+                npc.accept_action(Action::Attack, Some(direction), self.tick);
+            } else if npc.motion.looping() {
                 let can_super = npc
                     .stats
                     .as_ref()

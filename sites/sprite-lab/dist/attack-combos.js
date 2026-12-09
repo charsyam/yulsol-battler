@@ -26,6 +26,8 @@ class AttackCombo {
     this.cast = null;
     this.heading = null;
     this.followMs = null;
+    this.windowMs = null;
+    this.requested = false;
   }
 
   start(action, continuation, cast, heading) {
@@ -38,6 +40,8 @@ class AttackCombo {
     this.cast = cast;
     this.heading = heading;
     this.followMs = null;
+    this.windowMs = null;
+    this.requested = false;
     return this.chain;
   }
 
@@ -48,6 +52,7 @@ class AttackCombo {
   confirm(cast) {
     const step = comboSteps.get(this.action);
     if (cast !== this.cast || !step?.next) return;
+    this.windowMs ??= combatPacing.comboInputWindow;
     this.followMs = step.air || step.dash
       ? combatPacing.mobileComboInterval - combatPacing.realTime(comboFollowFrames[0])
       : combatPacing.comboLinkDelay;
@@ -58,13 +63,24 @@ class AttackCombo {
     if (!comboSteps.get(action).next || (!this.cast?.hit && !this.cast?.inFlight)) this.reset();
   }
 
-  advance(elapsed) {
-    if (this.followMs === null) return;
-    this.followMs -= elapsed;
-    if (this.followMs > 0) return;
-    this.followMs = null;
-    return { action: comboSteps.get(this.action).next, continuation: this.chain, direction: this.heading };
+  request() {
+    if(!this.cast?.hit || !comboSteps.get(this.action)?.next || !(this.windowMs>0) || this.requested)return false;
+    this.requested=true;
+    return true;
   }
+
+  advance(elapsed) {
+    if(this.windowMs!==null){
+      this.windowMs=Math.max(0,this.windowMs-elapsed);
+      if(!this.windowMs&&!this.requested){this.reset();return;}
+    }
+    if(this.followMs===null)return;
+    this.followMs=Math.max(0,this.followMs-elapsed);
+    if(this.followMs>0||!this.requested)return;
+    this.followMs=null;
+    return {action:comboSteps.get(this.action).next,continuation:this.chain,direction:this.heading};
+  }
+
 }
 
 const quickAirAttack = {
