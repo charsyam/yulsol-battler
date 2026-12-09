@@ -12,7 +12,7 @@ for (const character of Object.values(manifest.classes)) {
   }
 }
 const context = vm.createContext({ assert, manifest });
-for (const name of ['action-ids', 'combat-pacing', 'attack-combos', 'combat-actions', 'online-motion']) {
+for (const name of ['action-ids', 'combat-pacing', 'attack-combos', 'combat-actions', 'terrain-height','online-motion']) {
   vm.runInContext(fs.readFileSync(path.join(dist, name + '.js'), 'utf8'), context, { filename: name + '.js' });
 }
 vm.runInContext(`

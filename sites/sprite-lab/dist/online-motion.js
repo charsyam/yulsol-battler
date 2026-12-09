@@ -44,7 +44,7 @@ function onlineRush(motion) {
 function advanceOnlinePosition(state, dx, dy, sliced = true) {
   const slices = sliced ? Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4)) : 1;
   const blocked = (cx, cy) => obstacles.some(prop =>
-    overlaps(prop, { x: cx - 8, y: cy - 5, width: 16, height: 11 }));
+    obstacleElevation(prop)>(state.elevation??0)+.01 && overlaps(prop, { x: cx - 8, y: cy - 5, width: 16, height: 11 }));
   for (let step = 0; step < slices; step += 1) {
     const x = clampOnline(state.x + dx / slices, field.left + 8, field.right - 8);
     const y = clampOnline(state.y + dy / slices, field.top + 5, field.bottom - 6);
@@ -162,7 +162,7 @@ class OnlinePrediction {
     } else if (state.jumpMs === null && (action === ACTION.DASH && free || action === ACTION.JUMP && canEscape)) {
       motion = action;
       if (motion === ACTION.JUMP) {
-        state.jumpMs = 0;
+        beginTerrainJump(state);
         state.airComboUsed = false;
         state.impulse = [0, 0];
       }
@@ -232,11 +232,8 @@ class OnlinePrediction {
           state.castSpread = state.growthMs > 0 && !combo.air;
         }
       }
-      if (state.jumpMs !== null) {
-        state.jumpMs += step;
-        if (state.jumpMs >= 455) state.jumpMs = null;
-        state.elevation = state.jumpMs === null ? 0 : Math.sin(state.jumpMs * Math.PI / 455) * 24;
-      }
+      advanceTerrainHeight(state,step,obstacles);
+      if(state.jumpMs===null && state.motion===ACTION.JUMP){state.motion=ACTION.IDLE;state.motionMs=0;}
       if (!onlineFree(state) && state.motion !== ACTION.DOWN) {
         const timing = onlineMotionTiming(state);
         if (state.motionMs >= timing.duration) {
@@ -279,6 +276,8 @@ class OnlinePrediction {
         impulse[0] *= decay;
         impulse[1] *= decay;
       }
+      settleTerrainHeight(state,obstacles);
+      if(state.jumpMs===null && state.motion===ACTION.JUMP){state.motion=ACTION.IDLE;state.motionMs=0;}
     }
   }
 

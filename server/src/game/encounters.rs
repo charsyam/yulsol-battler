@@ -757,6 +757,7 @@ pub(super) fn launch_volley(
             cast,
             player: false,
             damage: AttackDamage::encounter(warning.damage, Motion::EnemyVolley),
+            height_z: 0.,
             left: warning.range,
             pierce: 1,
         });

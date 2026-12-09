@@ -16,6 +16,7 @@ mod score;
 mod settings;
 mod stats;
 mod surge;
+mod terrain_height;
 pub use arena::ArenaLayout;
 use arena::{
     Arena, ENEMY_SPAWNS, PRACTICE_TARGETS, RECOVERY_SPOT, REINFORCEMENT_SPAWNS, SPAWN,
@@ -635,6 +636,10 @@ pub struct Actor {
     motion_ms: f32,
     pose: usize,
     elevation: f32,
+    #[serde(skip_serializing_if = "is_zero")]
+    ground_elevation: f32,
+    #[serde(skip_serializing_if = "is_zero")]
+    jump_origin: f32,
     #[serde(skip)]
     speed: f32,
     ack: u32,
@@ -838,6 +843,8 @@ impl Actor {
             motion_ms: 0.,
             pose: 0,
             elevation: 0.,
+            ground_elevation: 0.,
+            jump_origin: 0.,
             speed: 32. * ONLINE_MOVE_SCALE,
             ack: 0,
             flash: 0.,
@@ -952,6 +959,7 @@ impl Actor {
                 Motion::Roll
             }
             Action::Jump if self.motion.can_escape() && self.jump_ms.is_none() => {
+                self.jump_origin = self.elevation;
                 self.jump_ms = Some(0.);
                 self.air_combo_used = false;
                 self.impulse = (0., 0.);
@@ -1176,7 +1184,9 @@ impl Actor {
         self.roll_ms = self.roll_ms.saturating_sub(STEP.round() as u32);
         self.super_ms = self.super_ms.saturating_sub(STEP.round() as u32);
         self.launch_cooldown_ms = self.launch_cooldown_ms.saturating_sub(STEP.round() as u32);
-        if let Some(elapsed) = self.jump_ms {
+        if self.stats.is_some() {
+            self.advance_terrain_height(layout);
+        } else if let Some(elapsed) = self.jump_ms {
             let next = elapsed + STEP;
             self.jump_ms = (next < JUMP_MS).then_some(next);
             self.elevation = self.jump_ms.map_or(0., |time| {
@@ -1246,6 +1256,9 @@ impl Actor {
             );
         }
         self.translate(layout, self.impulse.0, self.impulse.1);
+        if self.stats.is_some() {
+            self.settle_terrain_height(layout);
+        }
         self.impulse.0 *= 0.66;
         self.impulse.1 *= 0.66;
         if self.impulse.0.abs() < 0.04 {
@@ -1276,7 +1289,7 @@ impl Actor {
     }
 
     fn translate(&mut self, layout: &ArenaLayout, dx: f32, dy: f32) {
-        let steps = if self.surge_active() {
+        let steps = if self.surge_active() || self.jump_ms.is_some() || self.ground_elevation > 0. {
             (dx.hypot(dy) / 4.).ceil().max(1.) as u16
         } else {
             1
@@ -1290,10 +1303,15 @@ impl Actor {
         let (walk_x, walk_y) = layout.walk_bounds();
         let x = (self.x + dx).clamp(*walk_x.start(), *walk_x.end());
         let y = (self.y + dy).clamp(*walk_y.start(), *walk_y.end());
-        if layout.walkable(x, self.y) {
+        let elevation = if self.stats.is_some() {
+            self.elevation
+        } else {
+            0.
+        };
+        if layout.walkable_at(x, self.y, elevation) {
             self.x = x;
         }
-        if layout.walkable(self.x, y) {
+        if layout.walkable_at(self.x, y, elevation) {
             self.y = y;
         }
     }
@@ -1595,6 +1613,8 @@ struct Shot {
     player: bool,
     #[serde(skip)]
     damage: AttackDamage,
+    #[serde(skip)]
+    height_z: f32,
     #[serde(skip)]
     left: f32,
     #[serde(skip)]
@@ -2273,7 +2293,7 @@ impl World {
                     .arena
                     .layout
                     .active_obstacles()
-                    .any(|wall| bolt.hits_box(wall.rect))
+                    .any(|wall| wall.elevation > shot.height_z + 0.01 && bolt.hits_box(wall.rect))
                 {
                     finished_shots.push((shot.cast, None, true));
                     return false;
@@ -2865,7 +2885,8 @@ impl AttackFrame<'_> {
                         contacts: BTreeSet::new(),
                     },
                 );
-                let elevation = actor.elevation * if air { 0.45 } else { 1. };
+                let elevation = actor.ground_elevation
+                    + (actor.elevation - actor.ground_elevation) * if air { 0.45 } else { 1. };
                 for &offset in offsets {
                     let (sin, cos) = offset.sin_cos();
                     let (dx, dy) = (dx * cos - dy * sin, dx * sin + dy * cos);
@@ -2885,6 +2906,7 @@ impl AttackFrame<'_> {
                         cast,
                         player,
                         damage,
+                        height_z: elevation,
                         left: flight * range_scale,
                         pierce: if actor.role == Role::Archer {
                             1
@@ -3174,7 +3196,9 @@ impl<'a> Contact<'a> {
     fn new(actor: &Actor, mut area: Rect, mask: &'a Mask, player: bool) -> Self {
         let (dx, dy) = actor.direction.source().vector();
         let air = actor.motion.air_strike();
-        let lift = (actor.elevation * if air { 0.45 } else { 1. }).round();
+        let lift = (actor.ground_elevation
+            + (actor.elevation - actor.ground_elevation) * if air { 0.45 } else { 1. })
+        .round();
         let center = (actor.x.round(), actor.y.round() - lift - 15.);
         if air {
             area.height += lift;
@@ -5293,6 +5317,85 @@ mod tests {
         enemy.rest = 10_000.;
         world.enemies.insert(id, enemy);
         id
+    }
+
+    #[test]
+    fn jumping_crosses_low_crates_but_ground_movement_still_collides() {
+        let layout = ArenaLayout::training();
+        for jumping in [false, true] {
+            let mut actor = Actor::new_player(1, Role::Swordsman, 99., 194.);
+            if jumping {
+                actor.accept_action(Action::Jump, Some(Direction::North), 0);
+            }
+            for tick in 1..25 {
+                actor.step(assets(), &layout, Some(Direction::North), tick);
+            }
+            if jumping {
+                assert!(actor.y < 150.);
+                assert_eq!(actor.ground_elevation, 0.);
+                assert_eq!(actor.elevation, 0.);
+            } else {
+                assert!(actor.y >= 189.);
+            }
+        }
+    }
+
+    #[test]
+    fn low_platform_landing_supports_walking_jumping_again_and_dropping_off() {
+        let layout = ArenaLayout::training();
+        let mut actor = Actor::new_player(1, Role::Swordsman, 99., 194.);
+        actor.accept_action(Action::Jump, Some(Direction::North), 0);
+        for tick in 1..6 {
+            actor.step(assets(), &layout, Some(Direction::North), tick);
+        }
+        for tick in 6..24 {
+            actor.step(assets(), &layout, None, tick);
+        }
+        assert_eq!(actor.ground_elevation, 12.);
+        assert_eq!(actor.elevation, 12.);
+        assert!(actor.jump_ms.is_none());
+        assert!(!layout.walkable(actor.x, actor.y));
+        assert!(layout.walkable_at(actor.x, actor.y, actor.elevation));
+        actor.accept_action(Action::Jump, None, 24);
+        actor.step(assets(), &layout, None, 25);
+        assert!(actor.elevation > 12.);
+        for tick in 26..46 {
+            actor.step(assets(), &layout, None, tick);
+        }
+        assert_eq!(actor.elevation, 12.);
+        for tick in 46..82 {
+            actor.step(assets(), &layout, Some(Direction::East), tick);
+        }
+        assert_eq!(actor.ground_elevation, 0.);
+        assert_eq!(actor.elevation, 0.);
+        assert!(layout.walkable(actor.x, actor.y));
+    }
+
+    #[test]
+    fn height_metadata_keeps_closed_scenario_barriers_above_every_normal_jump() {
+        for scenario in [
+            ScenarioId::Ruins,
+            ScenarioId::Marsh,
+            ScenarioId::Glacier,
+            ScenarioId::Eclipse,
+        ] {
+            let layout = ArenaLayout::scenario(scenario);
+            for prop in layout.active_obstacles().filter(|prop| !prop.standable) {
+                assert!(prop.elevation > 38.);
+                let x = prop.rect.x + prop.rect.width / 2.;
+                let y = prop.rect.y + prop.rect.height / 2.;
+                assert!(!layout.walkable_at(x, y, 38.));
+            }
+        }
+        let json = serde_json::to_value(ArenaLayout::training()).unwrap();
+        let crate_prop = json["obstacles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["art"] == "crates")
+            .unwrap();
+        assert_eq!(crate_prop["elevation"], 12.);
+        assert_eq!(crate_prop["standable"], true);
     }
 
     fn team_impact(lift: bool) -> Impact {

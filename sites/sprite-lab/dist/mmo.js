@@ -647,6 +647,8 @@ class OnlineBattle {
     actor.x = view.x;
     actor.y = view.y;
     actor.elevation = view.elevation;
+    actor.groundElevation = view.groundElevation ?? 0;
+    actor.jumpOrigin = view.jumpOrigin ?? 0;
     actor.direction = view.direction;
     actor.motion = view.motion;
     actor.rollProgress = Math.min(1, view.motionMs / rollTravelMs);

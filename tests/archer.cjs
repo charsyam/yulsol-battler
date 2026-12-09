@@ -12,7 +12,7 @@ for(const facing of Object.values(manifest.classes.archer.directions)){
 }
 for(const character of Object.values(manifest.classes))for(const facing of Object.values(character.directions))for(const action of Object.values(facing.actions))action.frames=action.frames.map(f=>({...f,boxes:manifest.boxPresets[f.boxes]}));
 const context=vm.createContext({assert,manifest});
-for(const name of ['action-ids','combat-pacing','attack-combos','combat-actions','online-motion'])vm.runInContext(fs.readFileSync(path.join(dist,name+'.js'),'utf8'),context);
+for(const name of ['action-ids','combat-pacing','attack-combos','combat-actions','terrain-height','online-motion'])vm.runInContext(fs.readFileSync(path.join(dist,name+'.js'),'utf8'),context);
 const play=fs.readFileSync(path.join(dist,'play.js'),'utf8');
 vm.runInContext(play.slice(play.indexOf('const profiles ='),play.indexOf('const maxPlayerHP =')),context);
 vm.runInContext(play.slice(play.indexOf('function isMagic('),play.indexOf('function renderMP(')),context);

@@ -69,12 +69,15 @@ enum Art {
 }
 
 #[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct Obstacle {
     #[serde(flatten)]
     pub(super) rect: Rect,
     art: Art,
     #[serde(skip_serializing_if = "Option::is_none")]
     gate: Option<u8>,
+    pub(super) elevation: f32,
+    pub(super) standable: bool,
 }
 
 impl Obstacle {
@@ -98,6 +101,13 @@ impl Obstacle {
             },
             art,
             gate: None,
+            elevation: match art {
+                Art::Planter => 10.,
+                Art::Crates => 12.,
+                Art::Fountain => 14.,
+                _ => 64.,
+            },
+            standable: matches!(art, Art::Planter | Art::Crates | Art::Fountain),
         }
     }
 }
@@ -303,6 +313,8 @@ impl ArenaLayout {
                         },
                         art: Art::Wall,
                         gate: None,
+                        elevation: 64.,
+                        standable: false,
                     });
                     obstacles.push(Obstacle {
                         rect: Rect {
@@ -313,6 +325,8 @@ impl ArenaLayout {
                         },
                         art: Art::Gate,
                         gate: Some((index + 1) as u8),
+                        elevation: 64.,
+                        standable: false,
                     });
                     top = passage + 120.;
                     let approach = (wall_x - 85., center);
@@ -338,6 +352,8 @@ impl ArenaLayout {
                     },
                     art: Art::Wall,
                     gate: None,
+                    elevation: 64.,
+                    standable: false,
                 });
             }
         }
@@ -380,12 +396,30 @@ impl ArenaLayout {
     }
 
     pub(super) fn walkable(&self, x: f32, y: f32) -> bool {
+        self.walkable_at(x, y, 0.)
+    }
+
+    pub(super) fn walkable_at(&self, x: f32, y: f32, elevation: f32) -> bool {
         let (walk_x, walk_y) = self.walk_bounds();
         walk_x.contains(&x)
             && walk_y.contains(&y)
-            && self
-                .active_obstacles()
-                .all(|wall| !wall.rect.overlaps(BODY.at(x, y)))
+            && self.active_obstacles().all(|wall| {
+                wall.elevation <= elevation + 0.01 || !wall.rect.overlaps(BODY.at(x, y))
+            })
+    }
+
+    pub(super) fn support_height(&self, x: f32, y: f32, ceiling: f32) -> f32 {
+        if ceiling <= 0. {
+            return 0.;
+        }
+        self.active_obstacles()
+            .filter(|prop| {
+                prop.standable
+                    && prop.elevation <= ceiling + 0.01
+                    && prop.rect.overlaps(BODY.at(x, y))
+            })
+            .map(|prop| prop.elevation)
+            .fold(0., f32::max)
     }
 
     pub(super) fn clear_path(&self, from: (f32, f32), to: (f32, f32)) -> bool {
@@ -467,6 +501,8 @@ fn add_wilds(id: ScenarioId, floor: &[Rect], obstacles: &mut Vec<Obstacle>) {
                     },
                     art: kind,
                     gate: None,
+                    elevation: 64.,
+                    standable: false,
                 });
                 index
             };

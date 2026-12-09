@@ -664,7 +664,7 @@ function attackEffect(actor, motion = actor.motion, direction = actor.direction,
       y: peak.box.y + Math.round((peak.box.height - height) / 2), width, height };
   }
   const air = comboSteps.get(motion)?.air;
-  const lift = Math.round(actor.elevation * (air ? .45 : 1));
+  const lift = Math.round(attackElevation(actor,air));
   const [dx, dy] = cardinalVectors[spriteDirection(direction)];
   const playerOwned = actor === player || actor.onlinePeer;
   const basic = comboSteps.has(motion);
@@ -855,13 +855,13 @@ function mageShot(actor, motion, direction) {
   const thickness = owned && !comboSteps.get(motion)?.air ? (ultimate ? 20 : 12)
     : Math.min(breadth, ultimate || clip.comboFx ? 13 : 8);
   const air = comboSteps.get(motion)?.air;
-  const elevation = Math.round(actor.elevation * (air ? .45 : 1));
+  const elevation = Math.round(attackElevation(actor,air));
   const angle = (diagonalFacing[direction]?.angle ?? 0) + aim;
   const pivotX = air ? actor.x : Math.round(actor.x);
   const pivotY = air ? actor.y - elevation - 16 : Math.round(actor.y - actor.elevation) - 16;
   const scale = attackRangeScale(actor);
   return {
-    actor, motion, release, active: Boolean(best), dx, dy, angle,
+    actor, motion, release, active: Boolean(best), dx, dy, angle, heightZ:elevation,
     x: pivotX + dx * 12 * scale, y: pivotY + dy * 12 * scale,
     width: (sourceX ? length : thickness) * scale, height: (sourceX ? thickness : length) * scale,
     remaining: (air ? airBoltFlight : ((12 + length / 2 + (actor.role === "archer" ? 170 : owned ? (ultimate ? 150 : 90) : (ultimate ? 130 : 76)))
@@ -911,7 +911,7 @@ function advanceShot(shot, elapsed) {
     shot.x += shot.dx * distance;
     shot.y += shot.dy * distance;
     const effect = projectileEffect(shot);
-    if (obstacles.some(obstacle => contactPoint({ ...effect, active: true }, obstacle))) {
+    if (obstacles.some(obstacle => obstacleElevation(obstacle)>(shot.heightZ??0)+.01 && contactPoint({ ...effect, active: true }, obstacle))) {
       return false;
     }
     for (const victim of shot.actor === player ? enemies : [player]) {
@@ -1017,7 +1017,7 @@ function drawActor(actor) {
   const y = Math.round(actor.y);
   const visualElevation = actor.elevation + rise;
   const shadow = Math.round(Math.max(4, 9 - Math.round(visualElevation / 6)) * (actor.monster?.scale ?? 1));
-  fill(ctx, "#182c2680", x - shadow, y - 1, shadow * 2, visualElevation > 8 ? 3 : 5);
+  fill(ctx, "#182c2680", x - shadow, y - (actor.groundElevation??0) - 1, shadow * 2, visualElevation > 8 ? 3 : 5);
   const surged = actor.surgeScale > 1 && actor.hp;
   if (surged) {
     ctx.save();
@@ -1099,7 +1099,7 @@ function drawActor(actor) {
 
 function drawScene(actors) {
   const ordered = actors.filter(actor => actor.x >= camera.x - 80 && actor.x <= camera.x + W + 80
-    && actor.y >= camera.y - 40 && actor.y <= camera.y + H + 128).sort((first, second) => first.y - second.y);
+    && actor.y >= camera.y - 40 && actor.y <= camera.y + H + 128).sort((first, second) => terrainDrawDepth(first,obstacles)-terrainDrawDepth(second,obstacles));
   const visibleScenery = scenery.filter(prop => prop.x + prop.width >= camera.x - 12 && prop.x <= camera.x + W + 12
     && prop.depth >= camera.y - 6 && prop.y <= camera.y + H + 16);
   if (terrain instanceof ScenarioTerrain) {
@@ -1108,7 +1108,7 @@ function drawScene(actors) {
   }
   let propIndex = 0;
   for (const actor of ordered) {
-    while (propIndex < visibleScenery.length && visibleScenery[propIndex].depth <= actor.y) visibleScenery[propIndex++].draw();
+    while (propIndex < visibleScenery.length && visibleScenery[propIndex].depth <= terrainDrawDepth(actor,obstacles)) visibleScenery[propIndex++].draw();
     drawActor(actor);
   }
   while (propIndex < visibleScenery.length) visibleScenery[propIndex++].draw();
@@ -1324,11 +1324,16 @@ function moveAlong(actor, axis, amount, body, solids) {
 
 function moveBy(actor, dx, dy, body, passActors = false) {
   if (!dx && !dy) return 0;
-  const solids = body && !passActors ? movementSolids(actor, dx, dy, body) : obstacles;
+  let solids = body && !passActors ? movementSolids(actor, dx, dy, body) : obstacles;
+  if(actor===player)solids=solids.filter(solid=>!obstacles.includes(solid)||obstacleElevation(solid)>(actor.elevation??0)+.01);
   const x = actor.x;
   const y = actor.y;
   actor.x = moveAlong(actor, 0, dx, body, solids);
   actor.y = moveAlong(actor, 1, dy, body, solids);
+  if(actor===player) {
+    settleTerrainHeight(actor,obstacles);
+    if(actor.jumpMs!=null && !actor.air)actor.air={elapsed:combatPacing.animationTime(actor.jumpMs),duration:combatPacing.animationTime(terrainJumpMs),terrain:true};
+  }
   if (actor !== player && actor.hp) enemyCollisionGrid?.move(actor, x, y);
   return Math.hypot(actor.x - x, actor.y - y);
 }
@@ -1925,7 +1930,7 @@ function moveAction(actor, elapsed, { rush = false, speedMultiplier, throughActo
     actor.sequence.clip = clipFor(actor);
   }
   const [x, y] = input ? [input.x, input.y] : vectors[actor.direction];
-  const distance = combatStats(actor).speed * (speedMultiplier ?? (rush ? kit.dash.speedMultiplier : 1)) * elapsed / 1000;
+  const distance = combatStats(actor).speed * (speedMultiplier ?? (rush ? kit.dash.speedMultiplier : actor.air?.terrain ? 2 : 1)) * elapsed / 1000;
   const stages = sweep ? Math.max(1, Math.ceil(distance / 2)) : 1;
   const travel = distance / stages;
   const body = frameBox(actor, actor.motion, actor.direction, actor.pose, "body");
@@ -2341,7 +2346,11 @@ function advanceRecovery(elapsed) {
 }
 
 function moveReaction(actor, elapsed) {
-  if (actor.air) {
+  if (actor.air?.terrain) {
+    advanceTerrainHeight(actor,combatPacing.realTime(elapsed),obstacles);
+    if(actor.jumpMs==null){actor.air=null;if(actor.motion===ACTION.JUMP&&actor.sequence)endSequence(actor);if(actor===player)refreshAttackButtons();}
+    else actor.air.elapsed=combatPacing.animationTime(actor.jumpMs);
+  } else if (actor.air) {
     actor.air.elapsed += elapsed;
     const time = Math.min(1, actor.air.elapsed / actor.air.duration);
     actor.elevation = 4 * (actor.air.peak ?? 32) * time * (1 - time);
@@ -2457,7 +2466,7 @@ function advanceBattle(elapsed) {
     const remaining = actor.sequence ? advanceSequence(actor, elapsed) : elapsed;
     if (result || !actor.hp || actor.sequence || remaining <= 0) continue;
     if (actor === player) {
-      if (!runPendingAttack()) walk(player, getInput(), remaining, combatStats(player).speed);
+      if (!runPendingAttack()) walk(player, getInput(), remaining, combatStats(player).speed*(player.air?.terrain?2:1));
     }
     else updateEnemy(actor, remaining, index - 1);
   }

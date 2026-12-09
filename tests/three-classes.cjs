@@ -18,7 +18,7 @@ for (const character of Object.values(manifest.classes)) for (const facing of Ob
   for (const action of Object.values(facing.actions)) action.frames = action.frames.map(f => ({...f, boxes:manifest.boxPresets[f.boxes]}));
 }
 const context = vm.createContext({assert, manifest});
-for (const name of ['action-ids','combat-pacing','attack-combos','combat-actions','online-motion']) {
+for (const name of ['action-ids','combat-pacing','attack-combos','combat-actions','terrain-height','online-motion']) {
   vm.runInContext(fs.readFileSync(path.join(dist,name+'.js'),'utf8'),context);
 }
 const play = fs.readFileSync(path.join(dist,'play.js'),'utf8');

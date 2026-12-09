@@ -361,7 +361,8 @@ class DashAttackAction extends MeleeAction {
 
 class JumpAction extends BattleAction {
   start(world, actor) {
-    actor.air = { elapsed: 0, duration: actor.sequence.clip.frames.reduce((sum, frame) => sum + frame.ms, 0) };
+    beginTerrainJump(actor);
+    actor.air = { elapsed: 0, duration: combatPacing.animationTime(terrainJumpMs), terrain:true };
   }
 
   step(world, actor, elapsed) {
