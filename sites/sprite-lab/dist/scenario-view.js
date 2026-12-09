@@ -222,7 +222,7 @@ function scenarioDestination(scenario, actor) {
 function drawScenarioGuide(scenario, actor) {
   if (!scenario || !actor.hp || scenario.phase === "complete") return;
   const goal = scenarioDestination(scenario, actor);
-  if (scenario.phase === "explore") {
+  if (scenario.phase === "explore" || (scenario.mission && scenario.phase === "fight" && scenario.stage < 2)) {
     const x = Math.max(camera.x + 18, Math.min(camera.x + W - 18, goal.x));
     const y = Math.max(camera.y + 22, Math.min(camera.y + H - 30, goal.y));
     const angle = Math.atan2(goal.y - actor.y, goal.x - actor.x);
@@ -300,4 +300,53 @@ function drawMonster(actor, x, y) {
   }
   ctx.restore();
   return true;
+}
+
+function fortressSummary(scenario, roomTick) {
+  const mission=scenario?.mission;
+  if(!mission)return "";
+  if(scenario.phase==="complete")return "성채 탈환 완료 · 원정대의 승리!";
+  if(scenario.phase==="retry")return "구간 실패 · "+Math.max(0,Math.ceil(((mission.retryAt??roomTick)-roomTick)/30))+"초 후 현재 구간 재시작";
+  if(scenario.phase==="explore")return "금빛 표식을 따라 이동하세요 · 동료 곁에 멈춰 3초간 머무르면 부활";
+  if(scenario.stage===0)return "공성추 "+Math.round((mission.cart.x-430)/930*100)+"% · 내구도 "+mission.cart.hp+" / "+mission.cart.maxHp+" · "+mission.status;
+  if(scenario.stage===1)return mission.seals.map((s,i)=>"봉인 "+(i+1)+" "+Math.round(s.progress/240*100)+"%").join(" · ")+" · "+mission.status;
+  return mission.status;
+}
+
+function fortressScenery(scenario) {
+  if(!scenario?.mission||scenario.stage!==0||scenario.phase==="complete")return [];
+  const cart=scenario.mission.cart;
+  return [{depth:cart.y+8,draw(){
+    const x=Math.round(cart.x),y=Math.round(cart.y);
+    ctx.save();
+    ctx.fillStyle="#10171980";ctx.beginPath();ctx.ellipse(x,y+8,30,10,0,0,Math.PI*2);ctx.fill();
+    fill(ctx,"#352a25",x-26,y-3,9,13);fill(ctx,"#352a25",x+17,y-3,9,13);
+    fill(ctx,"#ac7948",x-30,y-14,60,12);fill(ctx,"#e1b66d",x-31,y-16,62,4);
+    fill(ctx,"#665047",x-22,y-40,4,27);fill(ctx,"#665047",x+18,y-40,4,27);
+    fill(ctx,"#b88955",x-29,y-39,58,6);fill(ctx,"#d6bb84",x-26,y-30,61,10);
+    fill(ctx,"#a2b0ab",x+26,y-32,12,14);
+    fill(ctx,"#292531",x-26,y-51,52,5);fill(ctx,"#a9dc9b",x-25,y-50,50*cart.hp/cart.maxHp,3);
+    ctx.textAlign="center";ctx.font="bold 9px sans-serif";ctx.fillStyle="#ffe5ac";ctx.fillText("공성추",x,y-57);ctx.restore();
+  }}];
+}
+
+function drawFortressObjectives(scenario, actors) {
+  const mission=scenario?.mission;if(!mission||scenario.phase==="complete")return;
+  ctx.save();ctx.textAlign="center";ctx.font="bold 9px sans-serif";
+  if(scenario.stage===1)for(const [i,seal] of mission.seals.entries()){
+    const done=seal.progress>=240;
+    ctx.beginPath();ctx.ellipse(seal.x,seal.y,42,25,0,0,Math.PI*2);
+    ctx.fillStyle=done?"#83e5c42b":"#dabfff26";ctx.fill();ctx.strokeStyle=done?"#92f1d5":"#d4b6fa";ctx.lineWidth=2;ctx.stroke();
+    fill(ctx,done?"#9ee9cd":"#9481bd",seal.x-8,seal.y-28,16,28);fill(ctx,"#f2e4ff",seal.x-3,seal.y-24,6,9);
+    fill(ctx,"#292531",seal.x-22,seal.y+13,44,5);fill(ctx,"#ceb2ff",seal.x-21,seal.y+14,42*seal.progress/240,3);
+    ctx.fillStyle="#f3e6ff";ctx.fillText("봉인 "+(i+1)+(done?" · 해제":""),seal.x,seal.y-35);
+  }
+  for(const rescue of mission.rescues){
+    const actor=actors.find(a=>a.id===rescue.id);if(!actor||actor.hp)continue;
+    const y=actor.y-actor.elevation;
+    ctx.beginPath();ctx.arc(actor.x,y-12,21,-Math.PI/2,-Math.PI/2+Math.PI*2*rescue.progress/90);
+    ctx.strokeStyle="#a5ead7";ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle="#d0fff1";ctx.fillText(rescue.progress?"구조 중":"곁에서 3초간 멈춰 구조",actor.x,y-38);
+  }
+  ctx.restore();
 }

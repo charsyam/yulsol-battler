@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/account.css?v=3">
   <link rel="stylesheet" href="/lobby.css?v=5">
   <script src="/account.js?v=6" defer></script>
-  <script src="/lobby.js?v=6" defer></script>
+  <script src="/lobby.js?v=7" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -35,12 +35,13 @@
           <h2 id="scenario-heading">시나리오</h2>
           <label for="scenario-select" class="visually-hidden">원정 선택</label>
           <select id="scenario-select" aria-describedby="scenario-description" disabled>
+            <option value="fortress" selected>성채 탈환 · 협동 목표 원정</option>
             <option value="ruins">잠든 유적</option>
             <option value="marsh">안개의 수렁</option>
             <option value="glacier">서리의 성채</option>
-            <option value="eclipse">황혼의 성소 · 새 원정</option>
+            <option value="eclipse">황혼의 성소</option>
           </select>
-          <p id="scenario-description" class="lobby-muted">일곱 구역을 돌파해 유적 수호자를 쓰러뜨리세요.</p>
+          <p id="scenario-description" class="lobby-muted">공성추를 호위하고 두 봉인을 해제한 뒤 성채 지휘관을 쓰러뜨리세요. 동료 구조와 구간 재도전을 지원합니다.</p>
           <button class="lobby-action" type="button" id="start-scenario" disabled>시나리오 시작</button>
         </section>
         <section class="lobby-panel" aria-labelledby="recent-room-heading">

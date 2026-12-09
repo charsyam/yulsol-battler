@@ -10,6 +10,7 @@ use std::{
 mod arena;
 mod combat;
 mod encounters;
+mod fortress;
 mod power_pickups;
 mod scenario;
 mod score;
@@ -1931,6 +1932,13 @@ impl World {
     }
 
     pub fn command(&mut self, id: u32, command: Command) {
+        if self.scenario.as_ref().is_some_and(|s| {
+            s.id == ScenarioId::Fortress
+                && matches!(s.phase, scenario::Phase::Retry | scenario::Phase::Complete)
+        }) && !matches!(command, Command::Chat { .. })
+        {
+            return;
+        }
         let pvp_spawn = (self.mode == RoomMode::Pvp && matches!(command, Command::Respawn))
             .then(|| self.pvp_spawn());
         let Some(actor) = self.players.get_mut(&id) else {
@@ -2111,14 +2119,54 @@ impl World {
             Transition::Fight((x, y), monsters) => {
                 for (&encounter, (dx, dy)) in monsters.iter().zip(MONSTER_OFFSETS) {
                     let id = self.id();
-                    self.enemies.insert(id, encounter.spawn(id, x + dx, y + dy));
+                    let mut enemy = encounter.spawn(id, x + dx, y + dy);
+                    if self
+                        .scenario
+                        .as_ref()
+                        .is_some_and(|s| s.id == ScenarioId::Fortress)
+                        && encounter == Encounter::RuinGuardian
+                    {
+                        enemy.guard_ms = 1000;
+                    }
+                    self.enemies.insert(id, enemy);
                 }
             }
             Transition::Passage(stage) => {
                 self.arena.open_gates(stage);
+                if self
+                    .scenario
+                    .as_ref()
+                    .is_some_and(|s| s.id == ScenarioId::Fortress)
+                {
+                    self.enemies.clear();
+                    self.shots.clear();
+                    self.projectile_casts.clear();
+                }
                 self.place_pickup();
             }
-            Transition::Complete => {}
+            Transition::Complete => {
+                if self
+                    .scenario
+                    .as_ref()
+                    .is_some_and(|s| s.id == ScenarioId::Fortress)
+                {
+                    self.enemies.clear();
+                    self.shots.clear();
+                    self.projectile_casts.clear();
+                }
+            }
+            Transition::Reinforce((x, y)) => {
+                if self.enemies.values().filter(|e| e.hp > 0).count() < 9 {
+                    for (dx, dy) in [(-80., -90.), (85., 90.)] {
+                        let id = self.id();
+                        let position = self.arena.layout.walkable(x + dx, y + dy);
+                        if position {
+                            self.enemies
+                                .insert(id, Encounter::Briarling.spawn(id, x + dx, y + dy));
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2127,6 +2175,9 @@ impl World {
             return;
         }
         self.room_tick += 1;
+        if self.fortress_checkpoint_step() {
+            return;
+        }
         for actor in self.players.values_mut() {
             if actor
                 .bubble
@@ -2176,15 +2227,24 @@ impl World {
             };
             actor.step(assets, &self.arena.layout, input, self.tick);
         }
+        let escort = self.scenario.as_ref().and_then(|s| {
+            (s.id == ScenarioId::Fortress && s.stage == 0 && s.phase == scenario::Phase::Fight)
+                .then(|| {
+                    let c = &s.mission.as_ref().unwrap().cart;
+                    Actor::new(0, Role::Swordsman, c.x, c.y, c.hp)
+                })
+        });
         for enemy in self.enemies.values_mut() {
             let mut heading = None;
             if enemy
                 .threat
                 .and_then(|threat| threat.target)
                 .is_some_and(|id| {
-                    self.players
-                        .get(&id)
-                        .is_none_or(|actor| actor.hp == 0 || actor.stealth_ms > 0)
+                    !(id == 0 && escort.is_some())
+                        && self
+                            .players
+                            .get(&id)
+                            .is_none_or(|actor| actor.hp == 0 || actor.stealth_ms > 0)
                 })
             {
                 enemy.start(Motion::Idle, enemy.direction);
@@ -2194,6 +2254,7 @@ impl World {
                 && let Some(target) = self
                     .players
                     .values()
+                    .chain(escort.iter())
                     .filter(|actor| actor.hp > 0 && actor.stealth_ms == 0)
                     .min_by(|a, b| {
                         distance_sq(enemy.x, enemy.y, a.x, a.y)
@@ -2473,6 +2534,7 @@ impl World {
         if pvp {
             return;
         }
+        self.advance_fortress_support();
         let active = self.players.values().any(|actor| actor.hp > 0);
         if active {
             self.advance_power_pickups();
@@ -5518,6 +5580,7 @@ mod tests {
             ScenarioId::Marsh,
             ScenarioId::Glacier,
             ScenarioId::Eclipse,
+            ScenarioId::Fortress,
         ] {
             let layout = ArenaLayout::scenario(scenario);
             for prop in layout.active_obstacles().filter(|prop| !prop.standable) {
@@ -6207,5 +6270,59 @@ mod tests {
             assert_eq!(world.players[&rival].pvp_score.unwrap().defeats, 1);
         }
         assert!(world.projectile_casts.is_empty());
+    }
+    #[test]
+    fn fortress_world_rescues_teammates_and_retries_a_destroyed_cart_on_the_room_clock() {
+        let mut world = World::for_room(RoomMode::Scenario, ScenarioId::Fortress);
+        let id = world.join("호위");
+        let ally = world.join("구조");
+        {
+            let p = world.players.get_mut(&id).unwrap();
+            p.x = 430.;
+            p.y = 960.;
+        }
+        world.step(assets());
+        world.enemies.clear();
+        {
+            let p = world.players.get_mut(&ally).unwrap();
+            p.x = 440.;
+            p.y = 960.;
+            p.hp = 0;
+        }
+        for _ in 0..90 {
+            world.step(assets());
+        }
+        assert!(world.players[&ally].hp > 0);
+        let x = world
+            .scenario
+            .as_ref()
+            .unwrap()
+            .mission
+            .as_ref()
+            .unwrap()
+            .cart
+            .x;
+        world
+            .scenario
+            .as_mut()
+            .unwrap()
+            .mission
+            .as_mut()
+            .unwrap()
+            .cart
+            .hp = 1;
+        stationary_enemy(&mut world, x + 10., 960.);
+        for _ in 0..30 {
+            world.step(assets());
+        }
+        assert!(world.scenario.as_ref().unwrap().phase == scenario::Phase::Retry);
+        let paused_tick = world.tick;
+        for _ in 0..151 {
+            world.step(assets());
+        }
+        assert!(world.scenario.as_ref().unwrap().phase == scenario::Phase::Explore);
+        assert!(world.tick <= paused_tick + 1);
+        assert!(world.enemies.is_empty());
+        assert_eq!(world.players[&id].hp, world.players[&id].max_hp);
     }
 }

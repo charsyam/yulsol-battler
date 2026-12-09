@@ -1,5 +1,6 @@
 const roomModeLabels = Object.freeze({ survival: "생존전", scenario: "시나리오", pvp: "PvP" });
 const scenarioDescriptions = Object.freeze({
+  fortress: "공성추를 호위하고 두 봉인을 해제한 뒤 성채 지휘관을 쓰러뜨리세요. 동료 구조와 구간 재도전을 지원합니다.",
   ruins: "일곱 구역을 돌파해 유적 수호자를 쓰러뜨리세요.",
   marsh: "갈대 나루에서 가라앉은 제단까지 다섯 구역을 지나 수렁 거신을 쓰러뜨리세요.",
   eclipse: "꺼진 등불길에서 황혼의 성소까지 다섯 구역을 지나 봉인을 지키는 유적 수호자에게 도전하세요.",

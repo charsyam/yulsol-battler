@@ -8,7 +8,7 @@
   <title>YulSol Battler · 캐릭터 조작</title>
   <link rel="stylesheet" href="gallery.css?v=5">
   <link rel="stylesheet" href="account.css?v=3">
-  <link rel="stylesheet" href="play.css?v=25">
+  <link rel="stylesheet" href="play.css?v=26">
   <script src="account.js?v=6" defer></script>
   <script src="action-ids.js?v=14" defer></script>
   <script src="play-keys.js?v=8" defer></script>
@@ -25,9 +25,9 @@
   <script src="sprite-palettes.js?v=5" defer></script>
   <script src="terrain-height.js?v=2" defer></script>
   <script src="online-motion.js?v=30" defer></script>
-  <script src="scenario-view.js?v=7" defer></script>
-  <script src="mmo.js?v=51" defer></script>
-  <script src="play.js?v=97" defer></script>
+  <script src="scenario-view.js?v=8" defer></script>
+  <script src="mmo.js?v=52" defer></script>
+  <script src="play.js?v=98" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -64,8 +64,9 @@
             <span class="next-reinforcement" id="storm-pickup-status" title="폭풍 결정을 주우면 살아 있는 적 모두가 피해를 받습니다."></span>
           </div>
         </div>
+        <p id="scenario-objective" class="scenario-objective" role="status" hidden></p>
         <div class="play-field">
-          <canvas id="play-map" width="{{map_width}}" height="{{map_height}}" data-layout-version="13" tabindex="0" aria-label="캐릭터 훈련 맵" aria-describedby="play-keys">
+          <canvas id="play-map" width="{{map_width}}" height="{{map_height}}" data-layout-version="14" tabindex="0" aria-label="캐릭터 훈련 맵" aria-describedby="play-keys">
             훈련 맵을 보려면 캔버스를 지원하는 브라우저가 필요합니다.
           </canvas>
           <p class="play-load" id="play-load" role="status">스프라이트를 불러오는 중입니다.</p>

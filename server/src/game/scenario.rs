@@ -19,6 +19,7 @@ pub enum ScenarioId {
     Marsh = 1,
     Glacier = 2,
     Eclipse = 3,
+    Fortress = 4,
 }
 
 impl ScenarioId {
@@ -27,6 +28,7 @@ impl ScenarioId {
             1 => Self::Marsh,
             2 => Self::Glacier,
             3 => Self::Eclipse,
+            4 => Self::Fortress,
             _ => Self::Ruins,
         }
     }
@@ -37,6 +39,7 @@ impl ScenarioId {
             Self::Marsh => "안개의 수렁",
             Self::Glacier => "서리의 성채",
             Self::Eclipse => "황혼의 성소",
+            Self::Fortress => "성채 탈환",
         }
     }
 
@@ -46,17 +49,19 @@ impl ScenarioId {
             Self::Marsh => &MARSH_STAGES,
             Self::Glacier => &GLACIER_STAGES,
             Self::Eclipse => &ECLIPSE_STAGES,
+            Self::Fortress => &FORTRESS_STAGES,
         }
     }
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Phase {
+pub(super) enum Phase {
     #[default]
     Explore,
     Fight,
     Complete,
+    Retry,
 }
 
 pub(super) const WIDTH: u16 = 4800;
@@ -64,13 +69,15 @@ pub(super) const HEIGHT: u16 = 1920;
 
 #[derive(Serialize)]
 pub(super) struct Scenario {
-    id: ScenarioId,
+    pub(super) id: ScenarioId,
     title: &'static str,
-    stage: u8,
+    pub(super) stage: u8,
     total: u8,
-    phase: Phase,
+    pub(super) phase: Phase,
     objective: (f32, f32),
     name: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) mission: Option<super::fortress::Fortress>,
 }
 
 pub(super) struct Stage {
@@ -272,6 +279,30 @@ const ECLIPSE_STAGES: [Stage; 5] = [
     },
 ];
 
+pub(super) const FORTRESS_STAGES: [Stage; 3] = [
+    Stage {
+        name: "성문 돌파",
+        checkpoint: (114., 960.),
+        center: (430., 960.),
+        exit: Some((1500., [960., 1220.])),
+        monsters: &[Briarling, StoneHound, Briarling],
+    },
+    Stage {
+        name: "봉인 해제",
+        checkpoint: (1568., 960.),
+        center: (2320., 960.),
+        exit: Some((3180., [960., 1220.])),
+        monsters: &[IronBulwark, Briarling, ShardWisp, Briarling],
+    },
+    Stage {
+        name: "성채 지휘관",
+        checkpoint: (3248., 960.),
+        center: (4250., 960.),
+        exit: None,
+        monsters: &[Briarling, RuinGuardian, Briarling, StoneHound],
+    },
+];
+
 pub(super) const MONSTER_OFFSETS: [(f32, f32); 6] = [
     (-93., -94.),
     (108., -48.),
@@ -285,6 +316,7 @@ pub(super) enum Transition {
     Fight((f32, f32), &'static [Encounter]),
     Passage(u8),
     Complete,
+    Reinforce((f32, f32)),
 }
 
 impl Scenario {
@@ -298,6 +330,7 @@ impl Scenario {
             phase: Phase::Explore,
             objective: stages[0].center,
             name: stages[0].name,
+            mission: (id == ScenarioId::Fortress).then(super::fortress::Fortress::default),
         }
     }
 
@@ -310,7 +343,9 @@ impl Scenario {
     }
 
     pub(super) fn explore_target(&self) -> Option<(f32, f32)> {
-        (self.phase == Phase::Explore).then_some(self.objective)
+        (self.phase == Phase::Explore
+            || (self.phase == Phase::Fight && self.id == ScenarioId::Fortress && self.stage < 2))
+            .then_some(self.objective)
     }
 
     pub(super) fn advance<'a>(
@@ -320,6 +355,9 @@ impl Scenario {
     ) -> Option<Transition> {
         let stages = self.id.stages();
         let stage = &stages[usize::from(self.stage)];
+        if self.phase == Phase::Retry {
+            return None;
+        }
         match self.phase {
             Phase::Explore
                 if players.any(|actor| {
@@ -329,9 +367,35 @@ impl Scenario {
                 }) =>
             {
                 self.phase = Phase::Fight;
+                if let Some(mission) = &mut self.mission {
+                    mission.start(self.stage);
+                }
                 Some(Transition::Fight(stage.center, stage.monsters))
             }
-            Phase::Fight if enemies.filter(|actor| actor.hp > 0).count() == 0 => {
+            Phase::Fight => {
+                let enemies: Vec<_> = enemies.collect();
+                let ready = if let Some(mission) = &mut self.mission {
+                    let progress = mission.advance(self.stage, players.collect(), &enemies);
+                    if let Some(target) = mission.destination(self.stage) {
+                        self.objective = target;
+                    }
+                    match progress {
+                        super::fortress::Progress::Waiting => return None,
+                        super::fortress::Progress::Reinforce(at) => {
+                            return Some(Transition::Reinforce(at));
+                        }
+                        super::fortress::Progress::Failed => {
+                            self.phase = Phase::Retry;
+                            return None;
+                        }
+                        super::fortress::Progress::Passed => true,
+                    }
+                } else {
+                    enemies.iter().all(|actor| actor.hp == 0)
+                };
+                if !ready {
+                    return None;
+                }
                 if usize::from(self.stage) + 1 == stages.len() {
                     self.phase = Phase::Complete;
                     Some(Transition::Complete)
@@ -341,6 +405,9 @@ impl Scenario {
                     let next = &stages[usize::from(self.stage)];
                     self.objective = next.center;
                     self.name = next.name;
+                    if let Some(mission) = &mut self.mission {
+                        mission.start(self.stage);
+                    }
                     Some(Transition::Passage(self.stage))
                 }
             }

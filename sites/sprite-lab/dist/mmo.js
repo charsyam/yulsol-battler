@@ -217,7 +217,7 @@ class OnlineBattle {
     if (potionBar.hidden) return;
     const local = this.snapshots.at(-1)?.local.view;
     const kind = potionSlotKinds[slot - 1];
-    if (!kind || !local?.hp || this.scenario?.phase === "complete") return;
+    if (!kind || !local?.hp || ["complete","retry"].includes(this.scenario?.phase)) return;
     const potion = potionKinds[kind];
     const full = kind === "health" ? local.hp === local.maxHp : local.mana?.percent === 100;
     const message = !local.inventory?.[kind] ? potion.name + "이 없습니다"
@@ -233,7 +233,7 @@ class OnlineBattle {
 
   input(action = null) {
     const local = this.snapshots.at(-1)?.world.players[this.id];
-    if (!local || this.scenario?.phase === "complete" || (action && !local.hp)) return;
+    if (!local || ["complete","retry"].includes(this.scenario?.phase) || (action && !local.hp)) return;
     if (action === ACTION.TRANSFORM && !this.canTransform(local)) return;
     if (!this.prediction.canPay(local, action)) {
       this.missingMana = action;
@@ -309,7 +309,8 @@ class OnlineBattle {
     if (!local || world.tick < (previous?.world.tick ?? -1)) return;
     if (local.surge?.until === previous?.local.view.surge?.until) this.prediction.observeMovement(local);
     const shotsById = new Map(world.shots.map(shot => [shot.id, shot]));
-    const paused = world.roomTick !== undefined && !local.hp && Object.values(world.players).every(view => !view.hp);
+    const paused = ["retry","complete"].includes(world.scenario?.phase)
+      || (world.roomTick !== undefined && !local.hp && Object.values(world.players).every(view => !view.hp));
     const snapshot = { world, arrival, shotsById, paused, local: { tick: world.tick, view: local } };
     if (previous && paused !== previous.paused) {
       this.clock = new OnlineClock();
@@ -334,7 +335,17 @@ class OnlineBattle {
   }
 
   syncWorld(world, previous, paused) {
+    const oldMission=this.scenario?.mission;
     this.scenario = world.scenario;
+    const mission=this.scenario?.mission;
+    if(mission && oldMission && (mission.exposedTicks>oldMission.exposedTicks
+      || mission.seals.some((s,i)=>s.progress===240&&oldMission.seals[i].progress<240))) combatAudio.play(COMBAT_SOUND.TEAM);
+    const objectiveHud=document.querySelector("#scenario-objective");
+    objectiveHud.hidden=!mission;
+    if(mission) {
+      const label=fortressSummary(this.scenario,world.roomTick??world.tick);
+      if(objectiveHud.textContent!==label)objectiveHud.textContent=label;
+    }
     if (this.scenario) setOpenGates(this.scenario.stage);
     this.basicReachScale = world.basicReachScale ?? 1;
     this.playerAttackRangeScale = world.playerAttackRangeScale ?? 1;
@@ -406,6 +417,7 @@ class OnlineBattle {
         : phase === "fight" ? (warning ?? (guardian
           ? scenarioMonsters[guardian.encounter].name + " 격파" : "몬스터를 정리하면 다음 길이 열립니다"))
         : "금빛 표식을 따라 이동하세요";
+      if(this.scenario.mission && (stage < 2 || phase !== "fight"))nextReinforcement.textContent = phase === "complete" ? "원정 완료" : "동료 구조: 곁에서 3초간 멈추기";
       this.scenarioEnd.hidden = phase !== "complete";
       if (phase === "complete") {
         const message = (title ?? "잠든 유적") + " 클리어";
@@ -499,11 +511,14 @@ class OnlineBattle {
   }
 
   applyState(actor, view, previous) {
+    actor.id = view.id;
     actor.role = view.role;
     actor.hp = view.hp;
     actor.maxHP = view.maxHp;
     actor.flash = view.flash;
     actor.monster = view.encounter === "boss" ? survivalBoss : scenarioMonsters[view.encounter] ?? null;
+    if(this.scenario?.id==="fortress"&&view.encounter==="ruinguardian")actor.monster={...actor.monster,name:"성채 지휘관"};
+    if(this.scenario?.mission&&previous?.hp===0&&view.hp>0)combatAudio.play(COMBAT_SOUND.TEAM);
     actor.encounter = actor.monster ?? (view.encounter === "elite" ? ENCOUNTER.ELITE : null);
     actor.knockbackImmune = Boolean(view.knockbackImmune);
     if (actor === player && previous && previous.hitEvent !== view.hitEvent) {
@@ -537,7 +552,7 @@ class OnlineBattle {
   }
 
   setControls(local, tick = 0, roomTick = tick, paused = false) {
-    const alive = Boolean(local?.hp) && this.scenario?.phase !== "complete";
+    const alive = Boolean(local?.hp) && !["complete","retry"].includes(this.scenario?.phase);
     if (!potionBar.hidden) renderPotionBar(local?.inventory, alive);
     this.updateTransformControls(local, tick);
     this.manaHud.hidden = !local?.mana;
@@ -593,12 +608,13 @@ class OnlineBattle {
     }
     const respawnWait = Math.max(0, (local?.respawnAt ?? roomTick) - roomTick);
     const exhausted = remaining === 0;
-    restartButton.disabled = exhausted || respawnWait > 0;
+    const checkpointRetry=this.scenario?.phase === "retry";
+    restartButton.disabled = checkpointRetry || exhausted || respawnWait > 0;
     const countdown = respawnWait ? " · " + (Math.ceil(respawnWait / 3) / 10).toFixed(1) + "초" : "";
-    const respawnLabel = exhausted ? "부활 횟수 소진" : "부활" + countdown;
+    const respawnLabel = checkpointRetry ? "현재 구간 재시작 대기 중" : exhausted ? "부활 횟수 소진" : "부활" + countdown;
     if (restartButton.textContent !== respawnLabel) restartButton.textContent = respawnLabel;
     if (!battleEnd.hidden) {
-      document.querySelector("#battle-result").textContent = ["쓰러졌습니다", paused && "전투 시간 정지", this.resultScore]
+      document.querySelector("#battle-result").textContent = [checkpointRetry ? "현재 구간에서 다시 도전합니다" : "쓰러졌습니다", paused && "전투 시간 정지", this.resultScore]
         .filter(Boolean).join(" · ");
     }
   }

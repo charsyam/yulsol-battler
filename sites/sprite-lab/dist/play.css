@@ -224,3 +224,5 @@
 @media (max-width: 30rem) {
   .battle-health { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.scenario-objective { margin: 0; padding: .65rem .8rem; color: #e3d2ff; background: #272035; border-bottom: 1px solid var(--line); font-size: .85rem; line-height: 1.65; }

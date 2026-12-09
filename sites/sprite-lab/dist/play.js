@@ -1106,6 +1106,8 @@ function drawScene(actors) {
     visibleScenery.push(...terrain.visibleProps(camera));
     visibleScenery.sort((a, b) => a.depth - b.depth);
   }
+  visibleScenery.push(...fortressScenery(onlineBattle?.scenario));
+  visibleScenery.sort((a,b)=>a.depth-b.depth);
   let propIndex = 0;
   for (const actor of ordered) {
     while (propIndex < visibleScenery.length && visibleScenery[propIndex].depth <= terrainDrawDepth(actor,obstacles)) visibleScenery[propIndex++].draw();
@@ -1146,6 +1148,7 @@ function draw() {
   recoveryPickups.draw(ctx);
   attackGrowth.draw(ctx);
   onlineBattle?.drawPickup();
+  drawFortressObjectives(onlineBattle?.scenario, actors);
   drawScene(actors);
   onlineBattle?.drawLocalMarker();
   for (const actor of actors) actor.sequence?.behavior.drawEffect(actionWorld, actor, ctx);

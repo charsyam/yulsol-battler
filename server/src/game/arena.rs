@@ -357,6 +357,21 @@ impl ArenaLayout {
                 });
             }
         }
+        if id == ScenarioId::Fortress {
+            // Keep the escort route and both seal circles free of generated scenery.
+            floor.push(Rect {
+                x: 300.,
+                y: 810.,
+                width: 1180.,
+                height: 300.,
+            });
+            floor.push(Rect {
+                x: 2110.,
+                y: 760.,
+                width: 420.,
+                height: 400.,
+            });
+        }
         add_wilds(id, &floor, &mut obstacles);
 
         let (seed, theme) = match id {
@@ -364,6 +379,7 @@ impl ArenaLayout {
             ScenarioId::Marsh => (63457, TerrainTheme::Marsh),
             ScenarioId::Glacier => (78319, TerrainTheme::Glacier),
             ScenarioId::Eclipse => (91373, TerrainTheme::Eclipse),
+            ScenarioId::Fortress => (104729, TerrainTheme::Ruins),
         };
 
         Self {
@@ -447,6 +463,7 @@ fn scenario_grove(id: ScenarioId, region: usize) -> bool {
         ScenarioId::Marsh => region != 3,
         ScenarioId::Glacier => false,
         ScenarioId::Eclipse => region == 0,
+        ScenarioId::Fortress => false,
     }
 }
 
@@ -690,16 +707,20 @@ impl Grid {
 }
 
 // Scenario geometry is authored once. Rooms at the same checkpoint share its navigation grid.
-static SCENARIO_GRIDS: [[OnceLock<Arc<Grid>>; scenario::STAGES.len()]; 4] =
-    [const { [const { OnceLock::new() }; scenario::STAGES.len()] }; 4];
+static SCENARIO_GRIDS: [[OnceLock<Arc<Grid>>; scenario::STAGES.len()]; 5] =
+    [const { [const { OnceLock::new() }; scenario::STAGES.len()] }; 5];
 
 fn route_grid(layout: &ArenaLayout) -> Arc<Grid> {
     if layout.width == scenario::WIDTH {
-        let id = match layout.terrain.theme {
-            TerrainTheme::Marsh => ScenarioId::Marsh,
-            TerrainTheme::Glacier => ScenarioId::Glacier,
-            TerrainTheme::Eclipse => ScenarioId::Eclipse,
-            _ => ScenarioId::Ruins,
+        let id = if layout.seed == 104729 {
+            ScenarioId::Fortress
+        } else {
+            match layout.terrain.theme {
+                TerrainTheme::Marsh => ScenarioId::Marsh,
+                TerrainTheme::Glacier => ScenarioId::Glacier,
+                TerrainTheme::Eclipse => ScenarioId::Eclipse,
+                _ => ScenarioId::Ruins,
+            }
         };
         return Arc::clone(
             SCENARIO_GRIDS[id as usize][usize::from(layout.open_gates)]
@@ -867,6 +888,7 @@ mod tests {
             ScenarioId::Marsh,
             ScenarioId::Glacier,
             ScenarioId::Eclipse,
+            ScenarioId::Fortress,
         ] {
             let stages = scenario.stages();
             let mut arena = Arena::new(ArenaLayout::scenario(scenario));

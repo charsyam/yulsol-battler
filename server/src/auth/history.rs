@@ -132,6 +132,7 @@ impl Auth {
                         1 => ScenarioId::Marsh,
                         2 => ScenarioId::Glacier,
                         3 => ScenarioId::Eclipse,
+                        4 => ScenarioId::Fortress,
                         _ => return Err(Error::invalid_character_data()),
                     })
                 } else {
