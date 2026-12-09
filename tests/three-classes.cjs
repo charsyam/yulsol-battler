@@ -35,7 +35,7 @@ const prediction=new OnlinePrediction();prediction.surgeMultiplier=1.5;
 for(const role of ['assassin','guardian']){
   const actor=state(role);prediction.action(actor,ACTION.ULTIMATE,'east');prediction.advance(actor,null,200);
   if(role==='guardian')assert(actor.x>240,role+' charge prediction advances');
-  else{assert.equal(actor.x,200);assert(Math.abs(actor.stealthMs-3800)<1e-6);assert(Math.abs(actor.ultimateMs-5800)<1e-6);}
+  else{assert.equal(actor.x,200);assert(Math.abs(actor.stealthMs-2800)<1e-6);assert(Math.abs(actor.ultimateMs-7800)<1e-6);}
   const shape=combatStrikeShape({...actor,motion:ACTION.ATTACK},[1,0],.85);
   assert(strikeShapeContact(shape,{x:actor.x+20,y:actor.y-15,width:1,height:1}));
   assert(!strikeShapeContact(shape,{x:actor.x-20,y:actor.y-15,width:1,height:1}));

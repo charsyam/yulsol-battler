@@ -173,7 +173,7 @@ class OnlinePrediction {
         state.ultimateMs = 6000;
         return;
       }
-      if(state.role === "assassin") { state.stealthMs=4000;state.ultimateMs=6000;return; }
+      if(state.role === "assassin") { state.stealthMs=3000;state.ultimateMs=8000;return; }
       if(state.role === "summoner") {
         callSpirits(state,1,6000);state.ultimateMs=6000;return;
       }

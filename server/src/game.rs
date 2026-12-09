@@ -997,8 +997,8 @@ impl Actor {
                     return;
                 }
                 if self.role == Role::Assassin {
-                    self.ultimate_ms = 6000;
-                    self.stealth_ms = 4000;
+                    self.ultimate_ms = 8000;
+                    self.stealth_ms = 3000;
                     return;
                 }
                 self.ultimate_ms = 2000;
@@ -5539,13 +5539,13 @@ mod tests {
     }
 
     #[test]
-    fn assassin_stealth_costs_mana_lasts_four_seconds_and_keeps_attacks_available() {
+    fn assassin_stealth_costs_mana_lasts_three_seconds_and_keeps_attacks_available() {
         let (mut world, id) = training(Role::Assassin, 150.);
         let mana = world.players[&id].stats.as_ref().unwrap().mana().0;
         input(&mut world, id, 1, None, Some(Action::Ultimate));
         let actor = &world.players[&id];
-        assert_eq!(actor.stealth_ms, 4000);
-        assert_eq!(actor.ultimate_ms, 6000);
+        assert_eq!(actor.stealth_ms, 3000);
+        assert_eq!(actor.ultimate_ms, 8000);
         assert_eq!(actor.stats.as_ref().unwrap().mana().0, mana - 12);
         assert_eq!(actor.motion, Motion::Idle);
         assert!(!actor.visible_immunity());
@@ -5563,12 +5563,21 @@ mod tests {
         for _ in 0..32 {
             world.step(assets());
         }
-        assert!(world.players[&id].stealth_ms > 0);
-        for _ in 0..30 {
+        assert_eq!(world.players[&id].stealth_ms, 0);
+        for _ in 0..100 {
             world.step(assets());
         }
-        assert_eq!(world.players[&id].stealth_ms, 0);
         assert!(world.players[&id].ultimate_ms > 0);
+        let mana = world.players[&id].stats.as_ref().unwrap().mana().0;
+        input(&mut world, id, 4, None, Some(Action::Ultimate));
+        assert_eq!(world.players[&id].stealth_ms, 0);
+        assert_eq!(world.players[&id].stats.as_ref().unwrap().mana().0, mana);
+        for _ in 0..55 {
+            world.step(assets());
+        }
+        assert_eq!(world.players[&id].ultimate_ms, 0);
+        input(&mut world, id, 5, None, Some(Action::Ultimate));
+        assert_eq!(world.players[&id].stealth_ms, 3000);
     }
 
     #[test]

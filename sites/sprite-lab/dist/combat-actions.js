@@ -304,8 +304,9 @@ class SummonSpiritAction extends DivineProtectionAction {
 }
 
 class StealthAction extends DivineProtectionAction {
+  constructor() { super();this.cooldown=8000; }
   clip(actions) { const clip=super.clip(actions);clip.name="은신";return clip; }
-  start(world,actor) { actor.stealthMs=4000; }
+  start(world,actor) { actor.stealthMs=3000; }
   invulnerable() { return false; }
 }
 
