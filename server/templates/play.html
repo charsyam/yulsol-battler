@@ -8,7 +8,7 @@
   <title>YulSol Battler · 캐릭터 조작</title>
   <link rel="stylesheet" href="gallery.css?v=5">
   <link rel="stylesheet" href="account.css?v=3">
-  <link rel="stylesheet" href="play.css?v=27">
+  <link rel="stylesheet" href="play.css?v=28">
   <script src="account.js?v=6" defer></script>
   <script src="action-ids.js?v=14" defer></script>
   <script src="play-keys.js?v=8" defer></script>
@@ -23,11 +23,11 @@
   <script src="attack-growth.js?v=3" defer></script>
   <script src="combat-growth.js?v=4" defer></script>
   <script src="sprite-palettes.js?v=5" defer></script>
-  <script src="terrain-height.js?v=2" defer></script>
-  <script src="online-motion.js?v=30" defer></script>
-  <script src="scenario-view.js?v=10" defer></script>
-  <script src="mmo.js?v=54" defer></script>
-  <script src="play.js?v=100" defer></script>
+  <script src="terrain-height.js?v=3" defer></script>
+  <script src="online-motion.js?v=31" defer></script>
+  <script src="scenario-view.js?v=11" defer></script>
+  <script src="mmo.js?v=55" defer></script>
+  <script src="play.js?v=101" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -51,6 +51,7 @@
           <div class="battle-mana"><label for="battle-mp-gauge">MP</label><progress id="battle-mp-gauge" max="1" value="0"></progress><output id="battle-mp-count" for="battle-mp-gauge"></output></div>
           <progress id="online-xp-gauge" class="visually-hidden" aria-label="변신 경험치" max="100" value="0" hidden></progress>
           <span class="visually-hidden" role="status" id="online-transform-status"></span>
+          <p id="terrain-status" class="terrain-status" role="status" hidden></p>
           <div class="reinforcement-status">
             <span id="online-room-score" hidden></span>
             <span id="online-respawns" hidden></span>
@@ -70,7 +71,7 @@
           <span id="scenario-companion-status" role="status"></span>
         </div>
         <div class="play-field">
-          <canvas id="play-map" width="{{map_width}}" height="{{map_height}}" data-layout-version="14" tabindex="0" aria-label="캐릭터 훈련 맵" aria-describedby="play-keys">
+          <canvas id="play-map" width="{{map_width}}" height="{{map_height}}" data-layout-version="15" tabindex="0" aria-label="캐릭터 훈련 맵" aria-describedby="play-keys">
             훈련 맵을 보려면 캔버스를 지원하는 브라우저가 필요합니다.
           </canvas>
           <p class="play-load" id="play-load" role="status">스프라이트를 불러오는 중입니다.</p>

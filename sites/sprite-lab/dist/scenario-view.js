@@ -416,3 +416,20 @@ function battleEndMessage(world,local,score,mode) {
   const instruction=available?"부활 버튼으로 다시 합류할 수 있습니다":allies.length&&canRescue?"동료의 구조를 기다려 주세요":"부활 횟수를 모두 사용했습니다";
   return [reason,instruction,score].filter(Boolean).join(" · ");
 }
+
+function drawGroundHazards(zones) {
+  ctx.save();ctx.textAlign="center";ctx.font="bold 8px sans-serif";
+  for(const zone of zones){
+    if(zone.x+zone.width<camera.x||zone.x>camera.x+W||zone.y+zone.height<camera.y||zone.y>camera.y+H)continue;
+    const damage=zone.kind==="damage",color=damage?"#ff8c89":"#9cc5ff";
+    ctx.fillStyle=damage?"#ad354f55":"#5273c055";ctx.fillRect(zone.x,zone.y,zone.width,zone.height);
+    ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.strokeRect(zone.x+1,zone.y+1,zone.width-2,zone.height-2);ctx.setLineDash([]);
+    ctx.fillStyle=color;
+    for(let x=zone.x+12;x<zone.x+zone.width-8;x+=24){ctx.beginPath();
+      if(damage){ctx.moveTo(x,zone.y+zone.height-9);ctx.lineTo(x+3,zone.y+zone.height-17);ctx.lineTo(x+6,zone.y+zone.height-9);ctx.closePath();ctx.fill();}
+      else{ctx.moveTo(x,zone.y+zone.height-17);ctx.lineTo(x+4,zone.y+zone.height-12);ctx.lineTo(x+8,zone.y+zone.height-17);ctx.stroke();}}
+    ctx.fillText(damage?"위험 지대":"감속 지대",zone.x+zone.width/2,zone.y+16);
+    ctx.fillText(damage?"초당 HP -2":"속도 -35%",zone.x+zone.width/2,zone.y+29);
+  }
+  ctx.restore();
+}

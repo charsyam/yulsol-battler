@@ -12,6 +12,7 @@ mod combat;
 mod companion;
 mod encounters;
 mod fortress;
+mod hazards;
 mod power_pickups;
 mod scenario;
 mod score;
@@ -612,6 +613,12 @@ pub struct Actor {
     npc: bool,
     #[serde(skip_serializing_if = "is_zero")]
     blessing_percent: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    terrain_effect: Option<hazards::HazardKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    terrain_speed_scale: Option<f32>,
+    #[serde(skip)]
+    hazard_ticks: u8,
     x: f32,
     y: f32,
     vx: f32,
@@ -834,6 +841,9 @@ impl Actor {
             role,
             npc: false,
             blessing_percent: 0,
+            terrain_effect: None,
+            terrain_speed_scale: None,
+            hazard_ticks: 0,
             x,
             y,
             vx: 0.,
@@ -1259,7 +1269,10 @@ impl Actor {
         } else {
             None
         };
+        let terrain_speed = layout.terrain_speed(self);
+        self.terrain_speed_scale = (terrain_speed < 1.).then_some(terrain_speed);
         if let Some((direction, scale)) = walking {
+            let scale = scale * terrain_speed;
             let (dx, dy) = direction.vector();
             self.translate(
                 layout,
@@ -2570,6 +2583,7 @@ impl World {
         if pvp {
             return;
         }
+        self.advance_ground_hazards();
         self.advance_companion_rescue();
         self.advance_fortress_support();
         let active = self.players.values().any(|actor| actor.hp > 0);
@@ -2594,11 +2608,11 @@ impl World {
             && self.tick.is_multiple_of(3)
             && !self.enemies.values().any(|enemy| enemy.hp > 0)
         {
-            for actor in self
-                .players
-                .values_mut()
-                .filter(|actor| actor.hp > 0 && actor.hp < actor.max_hp)
-            {
+            for actor in self.players.values_mut().filter(|actor| {
+                actor.hp > 0
+                    && actor.hp < actor.max_hp
+                    && actor.terrain_effect != Some(hazards::HazardKind::Damage)
+            }) {
                 actor.hp += 1;
             }
         }
@@ -6423,5 +6437,57 @@ mod tests {
         });
         world.step(assets());
         assert!(world.pickup.is_some());
+    }
+    #[test]
+    fn slow_ground_changes_real_walk_speed_and_jumping_clears_the_effect() {
+        let (mut normal, id) = training(Role::Swordsman, 150.);
+        let (mut slow, slow_id) = training(Role::Swordsman, 150.);
+        slow.arena.layout.hazards.push(hazards::Hazard {
+            rect: Rect {
+                x: 100.,
+                y: 190.,
+                width: 300.,
+                height: 70.,
+            },
+            kind: hazards::HazardKind::Slow,
+        });
+        input(&mut normal, id, 1, Some(Direction::East), None);
+        input(&mut slow, slow_id, 1, Some(Direction::East), None);
+        for _ in 0..20 {
+            normal.step(assets());
+            slow.step(assets());
+        }
+        let ratio = (slow.players[&slow_id].x - 150.) / (normal.players[&id].x - 150.);
+        assert!((ratio - 0.65).abs() < 0.002);
+        assert_eq!(slow.players[&slow_id].terrain_speed_scale, Some(0.65));
+        input(
+            &mut slow,
+            slow_id,
+            2,
+            Some(Direction::East),
+            Some(Action::Jump),
+        );
+        for _ in 0..4 {
+            slow.step(assets());
+        }
+        assert!(slow.players[&slow_id].elevation > 2.);
+        assert!(slow.players[&slow_id].terrain_speed_scale.is_none());
+    }
+
+    #[test]
+    fn quiet_area_regeneration_does_not_cancel_ground_damage() {
+        let mut world = World::for_mode(RoomMode::Scenario);
+        let id = world.join("독성 지대");
+        world.defeats = 1;
+        let zone = &world.arena.layout.hazards[0];
+        let (x, y) = (zone.rect.x + 10., zone.rect.y + 10.);
+        let actor = world.players.get_mut(&id).unwrap();
+        actor.x = x;
+        actor.y = y;
+        actor.hp = 100;
+        for _ in 0..30 {
+            world.step(assets());
+        }
+        assert_eq!(world.players[&id].hp, 98);
     }
 }

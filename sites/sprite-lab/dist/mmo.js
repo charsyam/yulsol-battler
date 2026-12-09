@@ -137,6 +137,7 @@ class OnlineBattle {
         stormPickupStatus.hidden = pvp;
         this.setPotionSlots(scenario);
         if (message.arena) installArena(message.arena, this.mode);
+        this.prediction.hazards=message.arena?.hazards??[];
         if (scenario) {
           loadScenarioMonsters(message.arena?.theme);
           loadScenarioScenery();
@@ -360,6 +361,10 @@ class OnlineBattle {
     this.playerAttackRangeScale = world.playerAttackRangeScale ?? 1;
     this.prediction.playerAttackRangeScale = this.playerAttackRangeScale;
     const local = world.players[this.id];
+    const terrainHud=document.querySelector("#terrain-status");
+    terrainHud.hidden=!local.terrainEffect;
+    const terrainLabel=local.terrainEffect==="damage"?"위험 지대 · 초당 HP -2 · 밖으로 이동하거나 점프로 피하세요":local.terrainEffect==="slow"?"감속 지대 · 이동 속도 -35% · 벗어나면 회복됩니다":"";
+    if(terrainHud.textContent!==terrainLabel)terrainHud.textContent=terrainLabel;
     player.pathHint = local.pathHint;
     for (const [index, target] of (world.targets ?? []).entries()) targets[index].flash = target.flash;
     let rebuild = local.role !== player.role;
@@ -528,6 +533,7 @@ class OnlineBattle {
   applyState(actor, view, previous) {
     actor.id = view.id;
     actor.npc=Boolean(view.npc);
+    actor.terrainEffect=view.terrainEffect??null;
     actor.blessingPercent=view.blessingPercent??0;
     if(actor.blessingPercent>(previous?.blessingPercent??0)){
       actor.blessingUntil=performance.now()+1200;

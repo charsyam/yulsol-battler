@@ -183,6 +183,8 @@ pub struct ArenaLayout {
     #[serde(flatten)]
     terrain: Terrain,
     pub(super) obstacles: Vec<Obstacle>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) hazards: Vec<super::hazards::Hazard>,
     #[serde(skip)]
     open_gates: u8,
 }
@@ -203,6 +205,7 @@ impl ArenaLayout {
                 height: MAP_HEIGHT,
                 terrain: terrain.clone(),
                 obstacles: Vec::with_capacity(4),
+                hazards: Vec::new(),
                 open_gates: 0,
             };
             for art in [Art::Fountain, Art::Planter, Art::Crates, Art::Planter] {
@@ -248,6 +251,7 @@ impl ArenaLayout {
             width: MAP_WIDTH,
             height: MAP_HEIGHT,
             terrain: Terrain::from_seed(0),
+            hazards: Vec::new(),
             obstacles: vec![
                 Obstacle::new(Art::Planter, 319., 90.),
                 Obstacle::new(Art::Fountain, 188., 113.),
@@ -392,6 +396,7 @@ impl ArenaLayout {
                 wilds_cell: Some(WILDS_CELL),
             },
             obstacles,
+            hazards: super::hazards::for_scenario(id),
             open_gates: 0,
         }
     }

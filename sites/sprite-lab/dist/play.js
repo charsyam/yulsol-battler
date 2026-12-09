@@ -37,6 +37,7 @@ let obstacles = [
 const practiceTargets = [{ x: 274, y: 211, flash: 0 }, { x: 146, y: 202, flash: 0 }];
 let targets = practiceTargets;
 let arenaObstacles = obstacles;
+let arenaHazards=[];
 let openGates = 0;
 let scenery = makeScenery();
 
@@ -156,6 +157,7 @@ let terrain = makeTerrain();
 function installArena(layout, mode = "survival") {
   const scenario = mode === "scenario";
   arenaObstacles = layout.obstacles;
+  arenaHazards=scenario?(layout.hazards??[]):[];
   terrain = scenario ? new ScenarioTerrain(layout) : makeTerrain(layout);
   field.right = terrain.width - 18;
   field.bottom = terrain.height - 15;
@@ -1142,6 +1144,7 @@ function draw() {
     drawArenaGround();
   }
   ctx.translate(-camera.x, -camera.y);
+  drawGroundHazards(arenaHazards);
   const actors = player.role ? [player, ...(onlineBattle?.peers ?? []), ...enemies] : [];
   for (const actor of actors) actor.sequence?.behavior.drawGround(actionWorld, actor, ctx);
   stormPickups.draw(ctx);

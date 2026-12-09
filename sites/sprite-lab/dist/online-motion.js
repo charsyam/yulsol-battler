@@ -93,7 +93,7 @@ class OnlinePrediction {
     const vector = vectors[view.moveIntent];
     if (view.motion !== ACTION.WALK || !vector || view.elevation || view.impulse?.some(Boolean)) return;
     const [dx, dy] = vector;
-    const scale = view.surge?.until ? this.surgeMultiplier : 1;
+    const scale = (view.surge?.until ? this.surgeMultiplier : 1)*(view.terrainSpeedScale??1);
     const speed = (view.vx * dx + view.vy * dy) / scale;
     if (speed < 9.9 || speed > 240.1 || Math.abs(view.vx * dy - view.vy * dx) > .05) return;
 
@@ -265,7 +265,7 @@ class OnlinePrediction {
         const [dx, dy] = vectors[direction];
         const stride = airborne ? onlineJumpSpeed : 1;
         const speedMultiplier = charging ? 3.2 : rising ? 5.8 / risingSlashTimeScale : rush ? kit.dash.speedMultiplier : rolling ? onlineRollSpeed : stride;
-        const distance = state.speed * speedMultiplier * surgeScale * step / 1000;
+        const distance = state.speed * speedMultiplier * surgeScale * terrainSpeedScale(state,this.hazards??[]) * step / 1000;
         advanceOnlinePosition(state, dx * distance, dy * distance, surgeScale > 1);
       }
       const impulse = state.impulse;

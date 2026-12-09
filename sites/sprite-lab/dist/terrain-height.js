@@ -56,3 +56,9 @@ function attackPathClear(from,to,props) {
     return low>=high;
   });
 }
+
+function groundHazardAt(state,zones=[],kind=null) {
+  if((state.elevation??0)>2)return null;
+  return zones.find(z=>(!kind||z.kind===kind)&&state.x>=z.x&&state.x<z.x+z.width&&state.y>=z.y&&state.y<z.y+z.height)??null;
+}
+function terrainSpeedScale(state,zones=[]) {return groundHazardAt(state,zones,"slow")?.kind==="slow"?.65:1;}
