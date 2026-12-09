@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const context=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'../sites/sprite-lab/dist/scenario-view.js'),'utf8'),context);
+context.world={tick:100,roomTick:120,players:{1:{id:1,hp:100,respawnsRemaining:2}},scenario:{id:'fortress',phase:'fight',mission:{cart:{hp:400}}}};
+const paused=()=>vm.runInContext('onlineBattlePaused(world)',context),message=()=>vm.runInContext('battleEndMessage(world,world.players[1],null)',context);
+assert.equal(paused(),false);
+context.world.scenario.phase='retry';context.world.scenario.mission.cart.hp=0;
+assert.equal(paused(),true);assert.match(message(),/공성추가 파괴되었습니다.*5초 후 현재 구간 재시작/);
+assert(!message().includes('쓰러졌습니다'));
+context.world.scenario.mission.retryAt=240;assert.match(message(),/4초 후/);
+context.world.scenario.mission.cart.hp=400;context.world.players[1].hp=0;assert.match(message(),/원정대가 모두 쓰러졌습니다/);
+context.world.scenario.phase='fight';assert.equal(paused(),true);assert.match(message(),/전원이 쓰러져/);
+context.world.players[2]={id:2,hp:100,npc:true};assert.equal(paused(),false);assert.match(message(),/NPC가 전투와 구조를 계속/);
+context.world.players[2].npc=false;assert.equal(paused(),false);assert.match(message(),/동료가 전투를 계속/);
+context.world.players[1].respawnsRemaining=0;assert.match(message(),/동료의 구조를 기다려/);
+context.world.scenario.phase='complete';assert.equal(paused(),true);
+assert.equal(vm.runInContext('onlineBattlePaused({players:{},roomTick:0})',context),false);
+console.log('Battle pause reasons: living cart failure, wipe countdown, dead player with active NPC/teammate and completion passed.');
+
+context.world.scenario=null;
+assert.match(vm.runInContext('battleEndMessage(world,world.players[1],null,"pvp")',context),/상대가 전투 중/);
+assert(!vm.runInContext('battleEndMessage(world,world.players[1],null,"pvp")',context).includes('구조'));

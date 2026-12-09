@@ -318,8 +318,7 @@ class OnlineBattle {
     if (!local || world.tick < (previous?.world.tick ?? -1)) return;
     if (local.surge?.until === previous?.local.view.surge?.until) this.prediction.observeMovement(local);
     const shotsById = new Map(world.shots.map(shot => [shot.id, shot]));
-    const paused = ["retry","complete"].includes(world.scenario?.phase)
-      || (world.roomTick !== undefined && !local.hp && Object.values(world.players).every(view => !view.hp));
+    const paused = onlineBattlePaused(world);
     const snapshot = { world, arrival, shotsById, paused, local: { tick: world.tick, view: local } };
     if (previous && paused !== previous.paused) {
       this.clock = new OnlineClock();
@@ -347,6 +346,7 @@ class OnlineBattle {
     const oldMission=this.scenario?.mission;
     this.scenario = world.scenario;
     const mission=this.scenario?.mission;
+    if(mission&&oldMission&&mission.cart.attackSerial!==oldMission.cart.attackSerial)combatAudio.play(COMBAT_SOUND.SKILL);
     if(mission && oldMission && (mission.exposedTicks>oldMission.exposedTicks
       || mission.seals.some((s,i)=>s.progress===240&&oldMission.seals[i].progress<240))) combatAudio.play(COMBAT_SOUND.TEAM);
     const objectiveHud=document.querySelector("#scenario-objective");
@@ -528,6 +528,11 @@ class OnlineBattle {
   applyState(actor, view, previous) {
     actor.id = view.id;
     actor.npc=Boolean(view.npc);
+    actor.blessingPercent=view.blessingPercent??0;
+    if(actor.blessingPercent>(previous?.blessingPercent??0)){
+      actor.blessingUntil=performance.now()+1200;
+      if(actor===player)damageNumbers.push({amount:"봉인의 축복 · 공격력 +"+actor.blessingPercent+"%",x:view.x,y:view.y-view.elevation-44,remaining:510,color:"#ffe4a0"});
+    }
     actor.role = view.role;
     actor.hp = view.hp;
     actor.maxHP = view.maxHp;
@@ -630,8 +635,7 @@ class OnlineBattle {
     const respawnLabel = checkpointRetry ? "현재 구간 재시작 대기 중" : exhausted ? "부활 횟수 소진" : "부활" + countdown;
     if (restartButton.textContent !== respawnLabel) restartButton.textContent = respawnLabel;
     if (!battleEnd.hidden) {
-      document.querySelector("#battle-result").textContent = [checkpointRetry ? "현재 구간에서 다시 도전합니다" : "쓰러졌습니다", paused && "전투 시간 정지", this.resultScore]
-        .filter(Boolean).join(" · ");
+      document.querySelector("#battle-result").textContent = battleEndMessage(this.snapshots.at(-1)?.world,local,this.resultScore,this.mode);
     }
   }
 

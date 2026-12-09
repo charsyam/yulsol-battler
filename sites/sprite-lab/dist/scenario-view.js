@@ -306,11 +306,12 @@ function fortressSummary(scenario, roomTick) {
   const mission=scenario?.mission;
   if(!mission)return "";
   if(scenario.phase==="complete")return "성채 탈환 완료 · 원정대의 승리!";
-  if(scenario.phase==="retry")return "구간 실패 · "+Math.max(0,Math.ceil(((mission.retryAt??roomTick)-roomTick)/30))+"초 후 현재 구간 재시작";
-  if(scenario.phase==="explore")return "금빛 표식을 따라 이동하세요 · 동료 곁에 멈춰 3초간 머무르면 부활";
+  if(scenario.phase==="retry")return scenarioRetryMessage(scenario,roomTick);
+  const blessing=mission.blessingPercent>0?"파티 공격력 +"+mission.blessingPercent+"% · ":"";
+  if(scenario.phase==="explore")return blessing+"금빛 표식을 따라 이동하세요 · 동료 곁에 멈춰 3초간 머무르면 부활";
   if(scenario.stage===0)return "공성추 "+Math.round((mission.cart.x-430)/930*100)+"% · 내구도 "+mission.cart.hp+" / "+mission.cart.maxHp+" · "+mission.status;
-  if(scenario.stage===1)return mission.seals.map((s,i)=>"봉인 "+(i+1)+" "+Math.round(s.progress/240*100)+"%").join(" · ")+" · "+mission.status;
-  return mission.status;
+  if(scenario.stage===1)return blessing+mission.seals.map((s,i)=>"봉인 "+(i+1)+" "+Math.round(s.progress/240*100)+"%").join(" · ")+" · "+mission.status;
+  return blessing+mission.status;
 }
 
 function fortressScenery(scenario) {
@@ -324,7 +325,15 @@ function fortressScenery(scenario) {
     fill(ctx,"#ac7948",x-30,y-14,60,12);fill(ctx,"#e1b66d",x-31,y-16,62,4);
     fill(ctx,"#665047",x-22,y-40,4,27);fill(ctx,"#665047",x+18,y-40,4,27);
     fill(ctx,"#b88955",x-29,y-39,58,6);fill(ctx,"#d6bb84",x-26,y-30,61,10);
-    fill(ctx,"#a2b0ab",x+26,y-32,12,14);
+    const extension=cart.pulseMs>0?Math.sin(cart.pulseMs/300*Math.PI)*10:0;
+    fill(ctx,"#a2b0ab",x+26+extension,y-32,12,14);
+    if(cart.pulseMs>0&&scenario.phase==="fight"){
+      ctx.globalAlpha=cart.pulseMs/300;
+      ctx.fillStyle="#ffd68826";ctx.fillRect(x-15,y-75,145,150);
+      ctx.strokeStyle="#ffe2a0";ctx.lineWidth=2;
+      for(const offset of [38,78,118]){ctx.beginPath();ctx.moveTo(x+offset-16,y-70);ctx.quadraticCurveTo(x+offset+16,y,x+offset-16,y+70);ctx.stroke();}
+      ctx.globalAlpha=1;
+    }
     fill(ctx,"#292531",x-26,y-51,52,5);fill(ctx,"#a9dc9b",x-25,y-50,50*cart.hp/cart.maxHp,3);
     ctx.textAlign="center";ctx.font="bold 9px sans-serif";ctx.fillStyle="#ffe5ac";ctx.fillText("공성추",x,y-57);ctx.restore();
   }}];
@@ -333,8 +342,13 @@ function fortressScenery(scenario) {
 function drawFortressObjectives(scenario, actors) {
   const mission=scenario?.mission;if(!mission||scenario.phase==="complete")return;
   ctx.save();ctx.textAlign="center";ctx.font="bold 9px sans-serif";
-  if(scenario.stage===1)for(const [i,seal] of mission.seals.entries()){
+  if(scenario.stage===1||mission.seals.some(s=>s.pulseMs>0))for(const [i,seal] of mission.seals.entries()){
     const done=seal.progress>=240;
+    if(seal.pulseMs>0){
+      const growth=1-seal.pulseMs/1200;ctx.globalAlpha=seal.pulseMs/1200;
+      ctx.strokeStyle="#ffe5a1";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(seal.x,seal.y,42+growth*60,25+growth*35,0,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle="#fff0bd";ctx.fillText("봉인 해제 · 파티 공격력 +5%",seal.x,seal.y-55-growth*12);ctx.globalAlpha=1;
+    }
     ctx.beginPath();ctx.ellipse(seal.x,seal.y,42,25,0,0,Math.PI*2);
     ctx.fillStyle=done?"#83e5c42b":"#dabfff26";ctx.fill();ctx.strokeStyle=done?"#92f1d5":"#d4b6fa";ctx.lineWidth=2;ctx.stroke();
     fill(ctx,done?"#9ee9cd":"#9481bd",seal.x-8,seal.y-28,16,28);fill(ctx,"#f2e4ff",seal.x-3,seal.y-24,6,9);
@@ -372,4 +386,33 @@ function drawCompanionRescue(rescue,actors) {
   ctx.save();ctx.beginPath();ctx.arc(actor.x,actor.y-actor.elevation-12,23,-Math.PI/2,-Math.PI/2+Math.PI*2*rescue.progress/90);
   ctx.strokeStyle="#a6d8ff";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#d9efff";ctx.textAlign="center";ctx.font="bold 9px sans-serif";
   ctx.fillText("지원기사 구조 중",actor.x,actor.y-actor.elevation-43);ctx.restore();
+}
+
+
+function scenarioRetryMessage(scenario,roomTick) {
+  const mission=scenario?.mission;
+  const reason=mission?.cart?.hp===0?"공성추가 파괴되었습니다":"원정대가 모두 쓰러졌습니다";
+  const seconds=mission?.retryAt==null?5:Math.max(0,Math.ceil((mission.retryAt-roomTick)/30));
+  return reason+" · "+seconds+"초 후 현재 구간 재시작";
+}
+
+function onlineBattlePaused(world) {
+  if(["retry","complete"].includes(world.scenario?.phase))return true;
+  const party=Object.values(world.players??{});
+  return world.roomTick!==undefined&&party.length>0&&party.every(a=>!a.hp);
+}
+
+function battleEndMessage(world,local,score,mode) {
+  if(!world||!local)return "";
+  const scenario=world.scenario;
+  if(scenario?.phase==="retry")return scenarioRetryMessage(scenario,world.roomTick??world.tick);
+  const allies=Object.values(world.players??{}).filter(a=>a.id!==local.id&&a.hp>0);
+  let reason="쓰러졌습니다";
+  if(!allies.length)reason+=" · 전원이 쓰러져 전투가 멈췄습니다";
+  else if(allies.some(a=>a.npc))reason+=" · 아군 NPC가 전투와 구조를 계속합니다";
+  else reason+=mode==="pvp"?" · 상대가 전투 중입니다":" · 동료가 전투를 계속합니다";
+  const available=local.respawnsRemaining!==0;
+  const canRescue=mode!=="pvp"&&(scenario?.id==="fortress"||allies.some(a=>a.npc));
+  const instruction=available?"부활 버튼으로 다시 합류할 수 있습니다":allies.length&&canRescue?"동료의 구조를 기다려 주세요":"부활 횟수를 모두 사용했습니다";
+  return [reason,instruction,score].filter(Boolean).join(" · ");
 }

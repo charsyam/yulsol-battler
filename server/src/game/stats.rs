@@ -430,9 +430,18 @@ pub(super) struct AttackDamage {
     base: u16,
     magical: bool,
     critical_chance: f64,
+    bonus_percent: u8,
 }
 
 impl AttackDamage {
+    pub(super) fn ram() -> Self {
+        Self {
+            base: 8,
+            magical: false,
+            critical_chance: 0.,
+            bonus_percent: 0,
+        }
+    }
     pub(super) fn team_bonus(self) -> Self {
         Self {
             base: self.base.saturating_mul(5).div_ceil(4),
@@ -444,6 +453,7 @@ impl AttackDamage {
             base: (actor.attributes().intelligence * u16::from(actor.summon_count + 1)).div_ceil(3),
             magical: true,
             critical_chance: 0.,
+            bonus_percent: actor.blessing_percent,
         }
     }
     pub(super) fn technique(actor: &super::Actor, tick: u64) -> Self {
@@ -487,6 +497,7 @@ impl AttackDamage {
         Self {
             base,
             magical,
+            bonus_percent: if player { actor.blessing_percent } else { 0 },
             critical_chance: if player {
                 actor.combat_chances.critical(attributes.luck)
             } else {
@@ -509,6 +520,7 @@ impl AttackDamage {
                     | Motion::EnemySeal
             ),
             critical_chance: 0.,
+            bonus_percent: 0,
         }
     }
 
@@ -531,6 +543,8 @@ impl AttackDamage {
         } else {
             self.base
         };
+        let power = ((u32::from(power) * (100 + u32::from(self.bonus_percent)) + 50) / 100)
+            .min(u32::from(u16::MAX)) as u16;
         let resistance = if self.magical {
             defense.ward
         } else {
@@ -703,6 +717,48 @@ mod tests {
                 saw_normal |= !critical;
             }
             assert!(saw_critical && saw_normal);
+        }
+    }
+    #[test]
+    fn seal_blessing_increases_physical_magic_and_spirit_power_by_five_or_ten_percent() {
+        for role in [Role::Swordsman, Role::Mage, Role::Summoner] {
+            let mut actor = super::super::Actor::with_roll(
+                1,
+                role,
+                0.,
+                0.,
+                StatRoll::default(),
+                StatOverrides {
+                    strength: Some(20),
+                    intelligence: Some(20),
+                    luck: Some(0),
+                    ..Default::default()
+                },
+            );
+            actor.summon_count = 2;
+            actor.motion = Motion::Attack;
+            let defense = Attributes {
+                strength: 0,
+                intelligence: 0,
+                luck: 0,
+                armor: 3,
+                ward: 3,
+            };
+            for (bonus, expected) in [(0, 17), (5, 18), (10, 19)] {
+                actor.blessing_percent = bonus;
+                let damage = if role == Role::Summoner {
+                    AttackDamage::spirit(&actor)
+                } else {
+                    AttackDamage::technique(&actor, 0)
+                };
+                let DamageRoll::Hit { amount, critical } =
+                    damage.resolve(&defense, None, &mut StdRng::seed_from_u64(0))
+                else {
+                    panic!("no evasion");
+                };
+                assert_eq!(amount, expected);
+                assert!(!critical);
+            }
         }
     }
 }

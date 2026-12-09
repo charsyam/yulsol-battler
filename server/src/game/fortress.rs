@@ -1,21 +1,31 @@
-use super::{Actor, Direction, Encounter, Impact, Motion, ScenarioId, World, scenario::Phase};
+use super::{
+    Actor, AttackDamage, ContactResult, Direction, Encounter, Impact, Motion, ScenarioId, World,
+    scenario::Phase,
+};
 use serde::Serialize;
 use std::collections::BTreeSet;
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct Cart {
     pub x: f32,
     pub y: f32,
     pub hp: u16,
     #[serde(rename = "maxHp")]
     max_hp: u16,
+    pulse_ms: u16,
+    attack_serial: u32,
+    #[serde(skip)]
+    attack_cooldown: u16,
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct Seal {
     pub x: f32,
     pub y: f32,
     progress: u16,
+    pulse_ms: u16,
 }
 
 #[derive(Serialize)]
@@ -31,6 +41,7 @@ pub(super) struct Fortress {
     seals: [Seal; 2],
     pub rescues: Vec<Rescue>,
     pub retry_at: Option<u64>,
+    pub blessing_percent: u8,
     exposed_ticks: u16,
     status: &'static str,
     #[serde(skip)]
@@ -47,21 +58,27 @@ impl Default for Fortress {
                 y: 960.,
                 hp: 400,
                 max_hp: 400,
+                pulse_ms: 0,
+                attack_serial: 0,
+                attack_cooldown: 0,
             },
             seals: [
                 Seal {
                     x: 2255.,
                     y: 885.,
                     progress: 0,
+                    pulse_ms: 0,
                 },
                 Seal {
                     x: 2385.,
                     y: 1035.,
                     progress: 0,
+                    pulse_ms: 0,
                 },
             ],
             rescues: Vec::new(),
             retry_at: None,
+            blessing_percent: 0,
             exposed_ticks: 0,
             status: "공성추 곁으로 이동하세요",
             elapsed: 0,
@@ -92,13 +109,18 @@ impl Fortress {
             0 => {
                 self.cart.x = 430.;
                 self.cart.hp = 400;
+                self.cart.attack_cooldown = 0;
+                self.cart.pulse_ms = 0;
+                self.blessing_percent = 0;
                 "공성추 곁에서 호위하세요 · 적이 붙으면 전진이 멈춥니다"
             }
             1 => {
                 for s in &mut self.seals {
                     s.progress = 0;
+                    s.pulse_ms = 0;
                 }
-                "봉인석 원 안에서 머무르세요 · 근처 적을 밀어내세요"
+                self.blessing_percent = 0;
+                "봉인석 해제 시 파티 공격력 +5% · 원 안에 머무르세요"
             }
             _ => "부하를 지휘관에게 날려 맞히면 5초간 방어가 해제됩니다",
         };
@@ -188,9 +210,14 @@ impl Fortress {
                                 && near(p, seal.x, seal.y, 42.)
                         })
                     {
+                        if seal.progress == 239 {
+                            seal.pulse_ms = 1200;
+                        }
                         seal.progress = (seal.progress + 1).min(240);
                     }
                 }
+                self.blessing_percent =
+                    self.seals.iter().filter(|s| s.progress == 240).count() as u8 * 5;
                 if self.seals.iter().all(|s| s.progress == 240) {
                     return Progress::Passed;
                 }
@@ -224,6 +251,17 @@ impl Fortress {
 }
 
 impl World {
+    pub(super) fn sync_fortress_blessing(&mut self) {
+        let blessing = self
+            .scenario
+            .as_ref()
+            .and_then(|s| s.mission.as_ref())
+            .map_or(0, |m| m.blessing_percent);
+        for actor in self.players.values_mut() {
+            actor.blessing_percent = blessing;
+        }
+    }
+
     // Uses the room clock so a wipe can recover even while the combat clock is paused.
     pub(super) fn fortress_checkpoint_step(&mut self) -> bool {
         let Some(scenario) = self
@@ -271,6 +309,7 @@ impl World {
         self.companion_rescue = None;
         self.power_pickups = Default::default();
         self.pickup = None;
+        self.sync_fortress_blessing();
         true
     }
 
@@ -286,6 +325,9 @@ impl World {
             return;
         }
         let mission = scenario.mission.as_mut().unwrap();
+        for seal in &mut mission.seals {
+            seal.pulse_ms = seal.pulse_ms.saturating_sub(33);
+        }
         let dead: Vec<_> = self
             .players
             .values()
@@ -327,6 +369,58 @@ impl World {
         for id in revived {
             let actor = self.players.get_mut(&id).unwrap();
             restore(actor, (actor.x, actor.y), 40, self.tick);
+        }
+        if scenario.stage == 0 && scenario.phase == Phase::Fight {
+            mission.cart.pulse_ms = mission.cart.pulse_ms.saturating_sub(33);
+            mission.cart.attack_cooldown = mission.cart.attack_cooldown.saturating_sub(1);
+            let escorted = self.players.values().any(|p| {
+                p.hp > 0
+                    && near(p, mission.cart.x, mission.cart.y, 115.)
+                    && p.elevation - p.ground_elevation < 15.
+            });
+            if escorted && mission.cart.attack_cooldown == 0 {
+                let mut fired = false;
+                for enemy in self.enemies.values_mut().filter(|e| e.hp > 0) {
+                    let dx = enemy.x - mission.cart.x;
+                    let dy = enemy.y - mission.cart.y;
+                    if !(-15. ..=130.).contains(&dx)
+                        || dy.abs() > 75.
+                        || enemy.elevation - enemy.ground_elevation >= 15.
+                        || !self.arena.layout.clear_attack_path(
+                            (mission.cart.x, mission.cart.y),
+                            (enemy.x, enemy.y),
+                            16.,
+                        )
+                    {
+                        continue;
+                    }
+                    let impact = Impact::Technique {
+                        direction: Direction::East,
+                        chain: None,
+                        basic: false,
+                        lift: false,
+                        shove: Some(32.),
+                    };
+                    let result = enemy.receive_from(
+                        AttackDamage::ram(),
+                        impact,
+                        None,
+                        self.tick,
+                        &mut self.combat_rng,
+                    );
+                    if !matches!(result, ContactResult::Blocked) {
+                        fired = true;
+                    }
+                    if matches!(result, ContactResult::Hit { .. }) && enemy.hp == 0 {
+                        self.defeats += 1;
+                    }
+                }
+                if fired {
+                    mission.cart.pulse_ms = 300;
+                    mission.cart.attack_cooldown = 60;
+                    mission.cart.attack_serial = mission.cart.attack_serial.wrapping_add(1);
+                }
+            }
         }
         if scenario.stage != 2 || scenario.phase != Phase::Fight {
             return;
@@ -387,6 +481,7 @@ pub(super) fn restore(actor: &mut Actor, position: (f32, f32), hp_percent: u16, 
     );
     fresh.account_id = actor.account_id;
     fresh.npc = actor.npc;
+    fresh.blessing_percent = actor.blessing_percent;
     fresh.name = actor.name.take();
     fresh.inventory = actor.inventory;
     fresh.ack = actor.ack;
@@ -646,5 +741,136 @@ mod tests {
                     .is_some()
             );
         }
+    }
+    #[test]
+    fn ram_requires_an_escort_hits_forward_once_and_respects_protection_and_walls() {
+        let (mut world, id) = room(0);
+        world.enemies.clear();
+        world
+            .enemies
+            .insert(900, Actor::new(900, Role::Monk, 480., 960., 200));
+        world
+            .enemies
+            .insert(901, Actor::new(901, Role::Monk, 390., 960., 200));
+        world
+            .enemies
+            .insert(902, Actor::new(902, Role::Monk, 480., 1040., 200));
+        world.players.get_mut(&id).unwrap().x = 114.;
+        world.advance_fortress_support();
+        assert_eq!(world.enemies[&900].hp, 200);
+        world.players.get_mut(&id).unwrap().x = 430.;
+        world.enemies.get_mut(&900).unwrap().dodge_until = 100;
+        world.advance_fortress_support();
+        assert_eq!(world.enemies[&900].hp, 200);
+        assert_eq!(
+            world
+                .scenario
+                .as_ref()
+                .unwrap()
+                .mission
+                .as_ref()
+                .unwrap()
+                .cart
+                .attack_cooldown,
+            0
+        );
+        world.enemies.get_mut(&900).unwrap().dodge_until = 0;
+        world.advance_fortress_support();
+        assert!(world.enemies[&900].hp < 200);
+        assert_eq!(world.enemies[&900].motion, Motion::Knockback);
+        assert!(world.enemies[&900].impulse.0 > 0.);
+        assert_eq!(world.enemies[&901].hp, 200);
+        assert_eq!(world.enemies[&902].hp, 200);
+        let hp = world.enemies[&900].hp;
+        world.advance_fortress_support();
+        assert_eq!(world.enemies[&900].hp, hp);
+        world
+            .scenario
+            .as_mut()
+            .unwrap()
+            .mission
+            .as_mut()
+            .unwrap()
+            .cart
+            .x = 1480.;
+        world
+            .scenario
+            .as_mut()
+            .unwrap()
+            .mission
+            .as_mut()
+            .unwrap()
+            .cart
+            .attack_cooldown = 0;
+        world.players.get_mut(&id).unwrap().x = 1470.;
+        world.enemies.clear();
+        world
+            .enemies
+            .insert(903, Actor::new(903, Role::Monk, 1560., 960., 200));
+        world.advance_fortress_support();
+        assert_eq!(world.enemies[&903].hp, 200);
+    }
+
+    #[test]
+    fn seal_blessing_is_shared_with_npcs_and_joiners_and_survives_only_cleared_checkpoints() {
+        let (mut world, id) = room(1);
+        world.enemies.clear();
+        world.recruit_companion(id, true);
+        let hero = world.players.get_mut(&id).unwrap();
+        hero.x = 2255.;
+        hero.y = 885.;
+        let mission = world.scenario.as_mut().unwrap().mission.as_mut().unwrap();
+        mission.seals[0].progress = 239;
+        world.advance_scenario();
+        world.sync_fortress_blessing();
+        let mission = world.scenario.as_ref().unwrap().mission.as_ref().unwrap();
+        assert_eq!(mission.blessing_percent, 5);
+        assert_eq!(mission.seals[0].pulse_ms, 1200);
+        assert!(world.players.values().all(|a| a.blessing_percent == 5));
+        let ally = world.join("중간 합류");
+        world.sync_fortress_blessing();
+        assert_eq!(world.players[&ally].blessing_percent, 5);
+        world
+            .scenario
+            .as_mut()
+            .unwrap()
+            .mission
+            .as_mut()
+            .unwrap()
+            .start(1);
+        world.sync_fortress_blessing();
+        assert!(world.players.values().all(|a| a.blessing_percent == 0));
+        {
+            let mission = world.scenario.as_mut().unwrap().mission.as_mut().unwrap();
+            mission.seals[0].progress = 240;
+            mission.seals[1].progress = 239;
+        }
+        let hero = world.players.get_mut(&id).unwrap();
+        hero.x = 2385.;
+        hero.y = 1035.;
+        world.advance_scenario();
+        world.sync_fortress_blessing();
+        assert_eq!(world.scenario.as_ref().unwrap().stage, 2);
+        assert!(world.players.values().all(|a| a.blessing_percent == 10));
+        world.advance_fortress_support();
+        assert_eq!(
+            world
+                .scenario
+                .as_ref()
+                .unwrap()
+                .mission
+                .as_ref()
+                .unwrap()
+                .seals[1]
+                .pulse_ms,
+            1167
+        );
+        for a in world.players.values_mut() {
+            a.hp = 0;
+        }
+        world.fortress_checkpoint_step();
+        world.room_tick += 150;
+        world.fortress_checkpoint_step();
+        assert!(world.players.values().all(|a| a.blessing_percent == 10));
     }
 }

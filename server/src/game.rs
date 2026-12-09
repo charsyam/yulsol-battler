@@ -610,6 +610,8 @@ pub struct Actor {
     role: Role,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     npc: bool,
+    #[serde(skip_serializing_if = "is_zero")]
+    blessing_percent: u8,
     x: f32,
     y: f32,
     vx: f32,
@@ -831,6 +833,7 @@ impl Actor {
             name: None,
             role,
             npc: false,
+            blessing_percent: 0,
             x,
             y,
             vx: 0.,
@@ -2013,6 +2016,7 @@ impl World {
                 let mut respawned =
                     Actor::with_roll(id, actor.role, x, y, stats.roll, stats.overrides);
                 respawned.account_id = actor.account_id;
+                respawned.blessing_percent = actor.blessing_percent;
                 respawned.respawns_used = actor.respawns_used + 1;
                 respawned.respawns_remaining =
                     Some(self.settings.timings.respawn_limit - respawned.respawns_used);
@@ -2245,6 +2249,7 @@ impl World {
 
     fn advance_battle(&mut self, assets: &Assets) {
         self.tick += 1;
+        self.sync_fortress_blessing();
         self.prepare_companion();
         for target in &mut self.targets {
             target.flash = (target.flash - STEP).max(0.);

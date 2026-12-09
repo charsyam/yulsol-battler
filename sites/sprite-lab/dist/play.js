@@ -1409,6 +1409,9 @@ function advanceSpirits(actor,elapsed) {
 
 function drawClassCompanions(actor,x,y) {
   if(!actor.hp)return;
+  const blessing=(actor.blessingUntil??0)-performance.now();
+  if(blessing>0){ctx.save();ctx.globalAlpha=Math.min(1,blessing/700);ctx.strokeStyle="#ffe4a0";ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(x,y-6,22+(1200-blessing)/45,10+(1200-blessing)/100,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
   if(actor.guardMs>0){ctx.save();ctx.strokeStyle="#a5dcff";ctx.fillStyle="#6aa5eb30";ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(x-17,y-40);ctx.lineTo(x+17,y-40);ctx.lineTo(x+13,y-12);ctx.lineTo(x,y-3);ctx.lineTo(x-13,y-12);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
   if(!(actor.summonMs>0))return;
