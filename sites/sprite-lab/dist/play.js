@@ -1068,7 +1068,7 @@ function drawActor(actor) {
     drawSheet(sheet, pose, x, y - Math.round(visualElevation), actor);
   }
   ctx.globalAlpha = 1;
-  drawClassCompanions(actor,x,y);
+  drawClassCompanions(actor,x,y-Math.round(visualElevation));
   if (actor.stealthMs > 0) {
     ctx.save();ctx.fillStyle="#d3b5ee";ctx.font="bold 8px sans-serif";ctx.textAlign="center";
     ctx.fillText("은신",x,y-49);ctx.restore();
@@ -1392,13 +1392,12 @@ function advanceSpirits(actor,elapsed) {
   if(!actor.hp || !actor.summonMs) { actor.summonCount=0;actor.summonMs=0;return; }
   if(actor.summonCooldownMs || result)return;
   const reachable = v => Math.hypot(v.x-actor.x,v.y-actor.y)<=190 && attackPathClear(actor,v,obstacles);
-  const victim=(actor===player?enemies:[player]).filter(v=>v.hp&&v.elevation<15&&reachable(v))
+  const victim=(actor===player?enemies:[player]).filter(v=>v.hp&&(v.elevation-(v.groundElevation??0))<15&&!(v.immune>0)&&!invulnerable(v)&&reachable(v))
     .sort((a,b)=>Math.hypot(a.x-actor.x,a.y-actor.y)-Math.hypot(b.x-actor.x,b.y-actor.y))[0];
   const target=victim??(actor===player?targets.find(reachable):null);
   if(!target)return;
-  actor.summonTarget=[target.x,target.y];actor.summonPulseMs=250;actor.summonCooldownMs=900;
+  actor.summonTarget=[target.x,target.y-(target.elevation??0)];actor.summonPulseMs=250;actor.summonCooldownMs=900;
   if(!victim){target.flash=165;return;}
-  if(victim.immune>0||invulnerable(victim))return;
   const power=Math.ceil(combatStats(actor).int*((actor.summonCount??1)+1)/3);
   const amount=Math.max(1,power-combatStats(victim).ward);
   applyDamage(actor,victim,{amount,impact:{x:victim.x,y:victim.y-15},knockback:0,fast:true,basic:false});

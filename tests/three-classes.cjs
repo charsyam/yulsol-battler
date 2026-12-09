@@ -55,7 +55,15 @@ function applyDamage(a,v,{amount}){v.hp-=amount;hits++;}
 advanceSpirits(player,33);assert.equal(hits,1);advanceSpirits(player,500);assert.equal(hits,1);
 obstacles=[{x:220,y:180,width:10,height:40,elevation:64}];advanceSpirits(player,500);assert.equal(hits,1);
 obstacles=[];advanceSpirits(player,33);assert.equal(hits,2);
-enemies[0].x=800;advanceSpirits(player,950);assert.equal(hits,2);
+// A protected closest target must not consume a pulse or hide a valid farther target.
+player.summonCooldownMs=0;enemies[0].immune=200;
+advanceSpirits(player,33);assert.equal(hits,2);assert.equal(player.summonCooldownMs,0);
+player.elevation=12;player.groundElevation=12;
+enemies.push({x:280,y:200,hp:100,elevation:14,groundElevation:14,immune:0,stats:{ward:1}});
+advanceSpirits(player,33);assert.equal(hits,3);assert.equal(player.summonTarget[1],186);
+enemies.pop();enemies[0].immune=0;player.summonCooldownMs=0;
+advanceSpirits(player,33);assert.equal(hits,4);
+enemies[0].x=800;advanceSpirits(player,950);assert.equal(hits,4);
 advanceSpirits(player,9000);assert.equal(player.summonCount,0);
 `,context);
 console.log('Three class assets, charge prediction, narrow melee ranges, summon strength, targeting, cooldown, walls and expiry passed.');

@@ -2584,8 +2584,17 @@ impl AttackFrame<'_> {
         let target = victims
             .values()
             .filter(|v| {
+                let cooperative = v.cooperative_ready(Some(actor.id), self.tick);
+                let probe = Impact::Technique {
+                    direction: actor.direction,
+                    chain: None,
+                    basic: false,
+                    lift: false,
+                    shove: Some(0.),
+                };
                 v.hp > 0
-                    && (v.elevation < 15. || v.cooperative_ready(Some(actor.id), self.tick))
+                    && (v.elevation - v.ground_elevation < 15. || cooperative)
+                    && v.can_take_damage(probe, if cooperative { u64::MAX } else { self.tick })
                     && reachable(v.x, v.y)
             })
             .min_by(|a, b| {
@@ -2604,12 +2613,14 @@ impl AttackFrame<'_> {
                 lift: false,
                 shove: Some(0.),
             };
-            actor.summon_target = Some([victim.x, victim.y]);
+            let result = victim.receive_from(damage, impact, Some(actor.id), self.tick, self.rng);
+            if matches!(result, ContactResult::Blocked) {
+                return 0;
+            }
+            actor.summon_target = Some([victim.x, victim.y - victim.elevation]);
             actor.summon_pulse_ms = 250;
             actor.summon_cooldown_ms = 900;
-            if let ContactResult::Hit { critical } =
-                victim.receive_from(damage, impact, Some(actor.id), self.tick, self.rng)
-            {
+            if let ContactResult::Hit { critical } = result {
                 actor.record_hit(critical);
                 return u32::from(victim.hp == 0);
             }
@@ -5867,6 +5878,47 @@ mod tests {
             world.step(assets());
         }
         assert_eq!(world.enemies[&victim].hp, hp);
+    }
+
+    #[test]
+    fn spirits_wait_for_hit_recovery_instead_of_wasting_a_full_attack_cooldown() {
+        let (mut world, id) = training(Role::Summoner, 150.);
+        world.targets.clear();
+        world.pickup = None;
+        let victim = stationary_enemy(&mut world, 240., 211.);
+        world.enemies.get_mut(&victim).unwrap().damage(
+            3,
+            Impact::Normal(Direction::East),
+            world.tick,
+        );
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        world.step(assets());
+        assert_eq!(world.players[&id].summon_cooldown_ms, 0);
+        assert_eq!(world.players[&id].summon_pulse_ms, 0);
+        assert_eq!(world.enemies[&victim].hp, 197);
+        for _ in 0..10 {
+            world.step(assets());
+        }
+        assert!(world.enemies[&victim].hp < 197);
+    }
+
+    #[test]
+    fn spirits_on_a_platform_damage_ground_enemies_and_choose_an_available_target() {
+        let (mut world, id) = training(Role::Summoner, 99.);
+        world.targets.clear();
+        world.pickup = None;
+        let caster = world.players.get_mut(&id).unwrap();
+        caster.y = 173.;
+        caster.elevation = 12.;
+        caster.ground_elevation = 12.;
+        let protected = stationary_enemy(&mut world, 135., 173.);
+        let available = stationary_enemy(&mut world, 160., 173.);
+        world.enemies.get_mut(&protected).unwrap().dodge_until = 100;
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        world.step(assets());
+        assert_eq!(world.players[&id].ground_elevation, 12.);
+        assert_eq!(world.enemies[&protected].hp, 200);
+        assert!(world.enemies[&available].hp < 200);
     }
 
     #[test]
