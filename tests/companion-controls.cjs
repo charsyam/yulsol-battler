@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const context=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'../sites/sprite-lab/dist/scenario-view.js'),'utf8'),context);
+const human={id:1,hp:100},npc={id:2,hp:100,npc:true};
+context.scenario={phase:'fight'};context.party=[human];context.local=human;
+const state=()=>vm.runInContext('scenarioCompanionState(scenario,party,local,100,0,null)',context);
+assert.equal(state().disabled,false);assert.match(state().label,/부르기/);
+context.party=[human,npc];assert.equal(state().disabled,false);assert.match(state().label,/해산/);
+context.party=[human,{id:3,hp:100}];assert.equal(state().disabled,true);assert.match(state().hint,/혼자/);
+context.party=[human,{...npc,hp:0}];const cooldown=vm.runInContext('scenarioCompanionState(scenario,party,local,100,400,null)',context);
+assert.equal(cooldown.disabled,true);assert.match(cooldown.hint,/10초/);
+context.party=[human,npc];context.local={...human,hp:0};assert.equal(state().disabled,true);
+assert.match(vm.runInContext('scenarioCompanionState(scenario,party,local,100,0,{id:1,progress:45}).hint',context),/50%/);
+context.local=human;context.scenario.phase='retry';assert.equal(state().disabled,true);
+context.scenario.phase='complete';assert.equal(state().disabled,true);
+assert.equal(vm.runInContext('scenarioCompanionState(null,[],null,0,0,null).visible',context),false);
+console.log('Companion controls: solo recruitment, dismissal, human replacement, cooldown, rescue and non-scenario visibility passed.');

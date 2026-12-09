@@ -104,6 +104,23 @@ impl Fortress {
         };
     }
 
+    pub fn companion_destination(&self, stage: u8, human: (f32, f32)) -> Option<(f32, f32)> {
+        match stage {
+            0 => Some((self.cart.x + 28., self.cart.y + 28.)),
+            1 => self
+                .seals
+                .iter()
+                .filter(|s| s.progress < 240)
+                .max_by(|a, b| {
+                    (a.x - human.0)
+                        .hypot(a.y - human.1)
+                        .total_cmp(&(b.x - human.0).hypot(b.y - human.1))
+                })
+                .map(|s| (s.x, s.y)),
+            _ => None,
+        }
+    }
+
     pub fn destination(&self, stage: u8) -> Option<(f32, f32)> {
         match stage {
             0 => Some((self.cart.x, self.cart.y)),
@@ -251,6 +268,7 @@ impl World {
         self.shots.clear();
         self.projectile_casts.clear();
         self.spell_bursts.clear();
+        self.companion_rescue = None;
         self.power_pickups = Default::default();
         self.pickup = None;
         true
@@ -357,7 +375,7 @@ impl World {
     }
 }
 
-fn restore(actor: &mut Actor, position: (f32, f32), hp_percent: u16, tick: u64) {
+pub(super) fn restore(actor: &mut Actor, position: (f32, f32), hp_percent: u16, tick: u64) {
     let stats = actor.stats.as_ref().expect("player stats");
     let mut fresh = Actor::with_roll(
         actor.id,
@@ -368,6 +386,7 @@ fn restore(actor: &mut Actor, position: (f32, f32), hp_percent: u16, tick: u64) 
         stats.overrides,
     );
     fresh.account_id = actor.account_id;
+    fresh.npc = actor.npc;
     fresh.name = actor.name.take();
     fresh.inventory = actor.inventory;
     fresh.ack = actor.ack;

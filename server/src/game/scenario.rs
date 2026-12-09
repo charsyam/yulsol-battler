@@ -361,7 +361,8 @@ impl Scenario {
         match self.phase {
             Phase::Explore
                 if players.any(|actor| {
-                    actor.hp > 0
+                    !actor.npc
+                        && actor.hp > 0
                         && (actor.x - stage.center.0).abs() <= 152.
                         && (actor.y - stage.center.1).abs() <= 132.
                 }) =>

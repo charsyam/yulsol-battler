@@ -350,3 +350,26 @@ function drawFortressObjectives(scenario, actors) {
   }
   ctx.restore();
 }
+
+function scenarioCompanionState(scenario,party,local,roomTick,readyAt,rescue) {
+  const npc=party.find(a=>a.npc),solo=party.filter(a=>!a.npc).length===1;
+  const wait=Math.max(0,Math.ceil((readyAt-roomTick)/30));
+  return {
+    visible:Boolean(scenario),
+    disabled:!scenario||!solo||!local?.hp||["retry","complete"].includes(scenario?.phase)||(!npc?.hp&&wait>0),
+    label:npc?.hp?"지원기사 NPC 해산":npc?"지원기사 다시 부르기":"지원기사 NPC 부르기",
+    hint:!solo?"혼자 접속했을 때 아군 NPC를 부를 수 있습니다."
+      :rescue&&rescue.id===local?.id?"지원기사가 구조 중입니다 · "+Math.round(rescue.progress/90*100)+"%"
+      :!npc?.hp&&wait?"NPC 재합류까지 "+wait+"초"
+      :npc?.hp?"전투와 목표를 돕습니다 · 다른 유저가 들어오면 물러납니다."
+      :"지원기사가 동행합니다 · 쓰러지면 곁에서 구조해 줍니다.",
+  };
+}
+
+function drawCompanionRescue(rescue,actors) {
+  if(!rescue)return;
+  const actor=actors.find(a=>a.id===rescue.id);if(!actor||actor.hp)return;
+  ctx.save();ctx.beginPath();ctx.arc(actor.x,actor.y-actor.elevation-12,23,-Math.PI/2,-Math.PI/2+Math.PI*2*rescue.progress/90);
+  ctx.strokeStyle="#a6d8ff";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#d9efff";ctx.textAlign="center";ctx.font="bold 9px sans-serif";
+  ctx.fillText("지원기사 구조 중",actor.x,actor.y-actor.elevation-43);ctx.restore();
+}

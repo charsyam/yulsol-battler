@@ -200,7 +200,8 @@ impl World {
                 return true;
             }
             !self.players.values_mut().any(|actor| {
-                actor.reaches_pickup(drop.item.x, drop.item.y)
+                !actor.npc
+                    && actor.reaches_pickup(drop.item.x, drop.item.y)
                     && actor.collect_potion(drop.kind, tick)
             })
         });
@@ -242,7 +243,7 @@ impl World {
             let Some(actor) = self
                 .players
                 .values_mut()
-                .find(|actor| actor.reaches_pickup(growth.item.x, growth.item.y))
+                .find(|actor| !actor.npc && actor.reaches_pickup(growth.item.x, growth.item.y))
             else {
                 return true;
             };
@@ -256,7 +257,7 @@ impl World {
             if let Some(actor) = self
                 .players
                 .values_mut()
-                .find(|actor| actor.reaches_pickup(item.x, item.y))
+                .find(|actor| !actor.npc && actor.reaches_pickup(item.x, item.y))
             {
                 actor.record_pickup(PickupKind::Storm, tick);
                 collected.push(*item);

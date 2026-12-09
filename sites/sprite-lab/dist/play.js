@@ -1228,6 +1228,7 @@ function draw() {
   drawDamageNumbers();
   onlineBattle?.drawOverhead();
   drawScenarioGuide(onlineBattle?.scenario, player);
+  drawCompanionRescue(onlineBattle?.companionRescue,actors);
   onlineBattle?.drawChatBubbles();
   ctx.restore();
   display.drawImage(backBuffer, 0, 0);

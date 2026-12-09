@@ -36,6 +36,9 @@ class OnlineBattle {
     this.rollButton = document.querySelector("#online-roll");
     this.rollCooldown = this.rollButton.querySelector(".skill-cooldown");
     this.sendButton = this.chat.querySelector("button");
+    this.companionButton=document.querySelector("#scenario-companion-call");
+    this.companionPanel=document.querySelector("#scenario-companion");
+    this.companionStatus=document.querySelector("#scenario-companion-status");
     this.peers = [];
     this.actors = new Map();
     this.snapshots = [];
@@ -65,6 +68,12 @@ class OnlineBattle {
     this.transformButton.addEventListener("click", () => {
       this.input(ACTION.TRANSFORM);
       canvas.focus({ preventScroll: true });
+    });
+    this.companionButton.addEventListener("click",()=>{
+      if(this.companionButton.disabled)return;
+      const npc=Object.values(this.snapshots.at(-1)?.world.players??{}).find(a=>a.npc);
+      this.send({type:"companion",summon:!npc?.hp});
+      canvas.focus({preventScroll:true});
     });
     this.message.addEventListener("focus", clearInputs);
     this.chat.addEventListener("submit", event => {
@@ -376,6 +385,12 @@ class OnlineBattle {
       }
     }
     const party = Object.values(world.players);
+    const companion=scenarioCompanionState(world.scenario,party,local,world.roomTick??world.tick,world.companionReadyAt??0,world.companionRescue);
+    this.companionPanel.hidden=!companion.visible;
+    this.companionButton.disabled=companion.disabled;
+    if(this.companionButton.textContent!==companion.label)this.companionButton.textContent=companion.label;
+    if(this.companionStatus.textContent!==companion.hint)this.companionStatus.textContent=companion.hint;
+    this.companionRescue=world.companionRescue;
     this.applyState(player, local, previous?.players[this.id]);
     for (const view of [...party.filter(view => view.id !== this.id), ...Object.values(world.enemies)]) {
       const actor = this.actors.get(view.id);
@@ -391,7 +406,7 @@ class OnlineBattle {
       this.announcement.textContent = (view.name ?? "P" + view.id) + " · " + view.bubble.text;
     }
     const live = Object.values(world.enemies).filter(enemy => enemy.hp);
-    const status = this.roomTitle + " · 접속 " + party.length + " / 8";
+    const status = this.roomTitle + " · 접속 " + party.filter(a=>!a.npc).length + " / 8" + (party.some(a=>a.npc)?" · 아군 NPC 1명":"");
     if (this.status.textContent !== status) this.status.textContent = status;
     if (this.mode === "pvp") {
       this.scenarioEnd.hidden = true;
@@ -512,6 +527,7 @@ class OnlineBattle {
 
   applyState(actor, view, previous) {
     actor.id = view.id;
+    actor.npc=Boolean(view.npc);
     actor.role = view.role;
     actor.hp = view.hp;
     actor.maxHP = view.maxHp;

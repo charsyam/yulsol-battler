@@ -9,6 +9,7 @@ use std::{
 
 mod arena;
 mod combat;
+mod companion;
 mod encounters;
 mod fortress;
 mod power_pickups;
@@ -543,6 +544,9 @@ pub enum Command {
         slot: u8,
     },
     Respawn,
+    Companion {
+        summon: bool,
+    },
     Chat {
         text: String,
     },
@@ -604,6 +608,8 @@ pub struct Actor {
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     role: Role,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    npc: bool,
     x: f32,
     y: f32,
     vx: f32,
@@ -824,6 +830,7 @@ impl Actor {
             account_id: None,
             name: None,
             role,
+            npc: false,
             x,
             y,
             vx: 0.,
@@ -1683,6 +1690,10 @@ pub struct World {
     basic_reach_scale: f32,
     player_attack_range_scale: f32,
     players: BTreeMap<u32, Actor>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    companion_rescue: Option<companion::Rescue>,
+    #[serde(skip_serializing_if = "is_zero")]
+    companion_ready_at: u64,
     #[serde(skip)]
     departed_players: BTreeMap<u64, DepartedPlayer>,
     enemies: BTreeMap<u32, Actor>,
@@ -1754,6 +1765,8 @@ impl World {
             basic_reach_scale: PLAYER_BASIC_REACH_SCALE,
             player_attack_range_scale: PLAYER_ATTACK_RANGE_SCALE,
             players: BTreeMap::new(),
+            companion_rescue: None,
+            companion_ready_at: 0,
             departed_players: BTreeMap::new(),
             enemies: BTreeMap::new(),
             shots: Vec::new(),
@@ -1854,8 +1867,11 @@ impl World {
         {
             return None;
         }
+        if self.mode == RoomMode::Scenario && self.count() > 0 {
+            self.dismiss_companion();
+        }
         let id = self.id();
-        let slot = self.players.len();
+        let slot = self.count();
         let (x, y) = match self.mode {
             RoomMode::Survival => spawn_position(slot),
             RoomMode::Scenario => {
@@ -1925,18 +1941,28 @@ impl World {
             self.shots
                 .retain(|shot| self.projectile_casts.contains_key(&shot.cast));
         }
+        if self.count() == 0 {
+            self.dismiss_companion();
+        }
     }
 
     pub fn count(&self) -> usize {
-        self.players.len()
+        self.players.values().filter(|actor| !actor.npc).count()
     }
 
     pub fn command(&mut self, id: u32, command: Command) {
+        if self.players.get(&id).is_none_or(|actor| actor.npc) {
+            return;
+        }
         if self.scenario.as_ref().is_some_and(|s| {
             s.id == ScenarioId::Fortress
                 && matches!(s.phase, scenario::Phase::Retry | scenario::Phase::Complete)
         }) && !matches!(command, Command::Chat { .. })
         {
+            return;
+        }
+        if let Command::Companion { summon } = command {
+            self.recruit_companion(id, summon);
             return;
         }
         let pvp_spawn = (self.mode == RoomMode::Pvp && matches!(command, Command::Respawn))
@@ -2004,6 +2030,7 @@ impl World {
                 respawned.dodge_until = self.tick + self.settings.timings.protection_ticks();
                 *actor = respawned;
             }
+            Command::Companion { .. } => {}
             Command::Chat { text }
                 if actor.bubble.is_none() || self.room_tick >= actor.last_chat + 24 =>
             {
@@ -2171,7 +2198,7 @@ impl World {
     }
 
     pub fn step(&mut self, assets: &Assets) {
-        if self.players.is_empty() {
+        if self.count() == 0 {
             return;
         }
         self.room_tick += 1;
@@ -2207,6 +2234,9 @@ impl World {
             .filter(|actor| actor.hp == 0 && actor.respawn_at.is_none())
         {
             actor.respawn_at = Some(self.room_tick + self.settings.timings.respawn_ticks());
+            if actor.npc {
+                self.companion_ready_at = self.room_tick + 300;
+            }
             if let Some(score) = &mut actor.pvp_score {
                 score.defeats += 1;
             }
@@ -2215,6 +2245,7 @@ impl World {
 
     fn advance_battle(&mut self, assets: &Assets) {
         self.tick += 1;
+        self.prepare_companion();
         for target in &mut self.targets {
             target.flash = (target.flash - STEP).max(0.);
         }
@@ -2534,6 +2565,7 @@ impl World {
         if pvp {
             return;
         }
+        self.advance_companion_rescue();
         self.advance_fortress_support();
         let active = self.players.values().any(|actor| actor.hp > 0);
         if active {
@@ -2542,7 +2574,8 @@ impl World {
 
         if let Some(item) = &self.pickup {
             if self.players.values_mut().any(|actor| {
-                actor.reaches_pickup(item.x, item.y)
+                !actor.npc
+                    && actor.reaches_pickup(item.x, item.y)
                     && actor.collect_potion(Potion::Health, self.tick)
             }) {
                 self.pickup = None;
@@ -6324,5 +6357,66 @@ mod tests {
         assert!(world.tick <= paused_tick + 1);
         assert!(world.enemies.is_empty());
         assert_eq!(world.players[&id].hp, world.players[&id].max_hp);
+    }
+    #[test]
+    fn companion_fights_for_the_player_without_friendly_fire_and_can_be_recalled_after_death() {
+        let mut world = World::for_room(RoomMode::Scenario, ScenarioId::Fortress);
+        let id = world.join("지원 요청");
+        {
+            let p = world.players.get_mut(&id).unwrap();
+            p.x = 430.;
+            p.y = 960.;
+        }
+        world.step(assets());
+        world.enemies.clear();
+        world.command(id, Command::Companion { summon: true });
+        let npc_id = world.players.values().find(|a| a.npc).unwrap().id;
+        let victim = stationary_enemy(&mut world, 478., 960.);
+        let hp = world.players[&id].hp;
+        for _ in 0..120 {
+            world.step(assets());
+        }
+        assert!(world.enemies[&victim].hp < 200);
+        assert_eq!(world.players[&id].hp, hp);
+        assert_eq!(world.count(), 1);
+        world.players.get_mut(&npc_id).unwrap().hp = 0;
+        world.step(assets());
+        world.command(id, Command::Companion { summon: true });
+        assert_eq!(world.players[&npc_id].hp, 0);
+        world.room_tick = world.companion_ready_at;
+        world.command(id, Command::Companion { summon: true });
+        assert!(world.players.values().any(|a| a.npc && a.hp > 0));
+        assert!(!world.players.contains_key(&npc_id));
+    }
+
+    #[test]
+    fn companion_follows_a_real_route_and_does_not_steal_pickups() {
+        let mut world = World::for_room(RoomMode::Scenario, ScenarioId::Fortress);
+        let id = world.join("동행");
+        world.command(id, Command::Companion { summon: true });
+        let npc_id = world.players.values().find(|a| a.npc).unwrap().id;
+        let p = world.players.get_mut(&id).unwrap();
+        p.x = 260.;
+        p.y = 960.;
+        let before = world.players[&npc_id].x;
+        for _ in 0..30 {
+            world.step(assets());
+        }
+        assert!(world.players[&npc_id].x > before + 20.);
+        world.enemies.clear();
+        world.players.get_mut(&id).unwrap().x = 114.;
+        {
+            let npc = world.players.get_mut(&npc_id).unwrap();
+            npc.x = 430.;
+            npc.y = 960.;
+            npc.hp = 100;
+        }
+        world.pickup = Some(Pickup {
+            id: 999,
+            x: 430.,
+            y: 960.,
+        });
+        world.step(assets());
+        assert!(world.pickup.is_some());
     }
 }

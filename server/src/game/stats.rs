@@ -407,7 +407,7 @@ impl PlayerStats {
         self.mana > before
     }
 
-    fn can_spend(&self, cost: u16) -> bool {
+    pub(super) fn can_spend(&self, cost: u16) -> bool {
         self.mana >= cost * TICKS_PER_SECOND
     }
 
