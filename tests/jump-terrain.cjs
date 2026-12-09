@@ -12,6 +12,7 @@ function clipFor(s){return characterCombat[s.role].clip(kit.classes[s.role].dire
 const prediction=new OnlinePrediction();prediction.surgeMultiplier=2;
 function state(){return {role:'swordsman',hp:200,x:99,y:194,direction:'north',motion:ACTION.IDLE,motionMs:0,jumpMs:null,elevation:0,groundElevation:0,
   ultimateMs:0,superMs:0,rollMs:0,launchCooldownMs:0,growthMs:0,surgeMs:0,speed:73.8,impulse:[0,0]};}
+assert(attackPathClear({x:99,y:200},{x:99,y:170,groundElevation:12},obstacles));
 const ground=state();prediction.advance(ground,'north',800);assert(ground.y>=189);
 const jump=state();prediction.action(jump,ACTION.JUMP,'north');prediction.advance(jump,'north',800);
 assert(jump.y<150);assert.equal(jump.elevation,0);
@@ -23,6 +24,7 @@ prediction.advance(land,null,600);assert.equal(land.elevation,12);
 prediction.advance(land,'east',1000);assert.equal(land.groundElevation,0);assert.equal(land.elevation,0);
 const floor={x:99,y:170,elevation:12,groundElevation:12};assert.equal(attackElevation({...floor,elevation:32},true),21);
 obstacles=[{x:81,y:162,width:36,height:22,elevation:64,standable:false}];
+assert(!attackPathClear({x:99,y:200},{x:99,y:170,groundElevation:12},obstacles));
 const wall=state();prediction.action(wall,ACTION.JUMP,'north');prediction.advance(wall,'north',800);assert(wall.y>=189);assert.equal(wall.elevation,0);
 `,context);
 console.log('Ground collision, jump clearance, platform landing, elevated re-jump, edge drop, height-aware draw order and tall barrier prediction passed.');

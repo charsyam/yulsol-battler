@@ -1,7 +1,7 @@
 use super::settings::DropChances;
 use super::{
-    Actor, ArenaLayout, AttackDamage, ContactResult, Direction, Impact, Motion, ONLINE_MOVE_SCALE,
-    ProjectileCast, Rect, Role, RoomMode, STEP, Shot,
+    ATTACK_HEIGHT, Actor, ArenaLayout, AttackDamage, ContactResult, Direction, Impact, Motion,
+    ONLINE_MOVE_SCALE, ProjectileCast, Rect, Role, RoomMode, STEP, Shot,
 };
 use rand::rngs::StdRng;
 use serde::Serialize;
@@ -442,11 +442,12 @@ fn plan(
 ) -> Option<Area> {
     let (x, y) = (actor.x, actor.y);
     let (dx, dy) = direction.vector();
-    if matches!(
-        motion,
-        Motion::EnemyBurrow | Motion::EnemyVolley | Motion::EnemySpores
-    ) && !layout.clear_path((x, y), (target.x, target.y))
+    if matches!(motion, Motion::EnemyVolley | Motion::EnemySpores)
+        && !layout.clear_attack_path((x, y), (target.x, target.y), ATTACK_HEIGHT)
     {
+        return None;
+    }
+    if motion == Motion::EnemyBurrow && !layout.clear_path((x, y), (target.x, target.y)) {
         return None;
     }
     Some(match motion {
@@ -678,7 +679,7 @@ pub(super) fn strike(
     let damage = AttackDamage::encounter(base, actor.motion);
     for victim in victims
         .values_mut()
-        .filter(|victim| victim.hp > 0 && victim.elevation <= 1.)
+        .filter(|victim| victim.hp > 0 && victim.elevation - victim.ground_elevation <= 1.)
     {
         if actor.contacts.contains(&victim.id) || !area.contains(victim.x, victim.y) {
             continue;
@@ -757,7 +758,7 @@ pub(super) fn launch_volley(
             cast,
             player: false,
             damage: AttackDamage::encounter(warning.damage, Motion::EnemyVolley),
-            height_z: 0.,
+            height_z: actor.elevation + ATTACK_HEIGHT,
             left: warning.range,
             pierce: 1,
         });
@@ -834,6 +835,44 @@ mod tests {
             Encounter::RuinGuardian.patterns(false),
             Encounter::RuinGuardian.patterns(true)
         );
+    }
+
+    #[test]
+    fn boss_area_attacks_hit_platform_riders_but_still_allow_jump_dodges() {
+        let layout = ArenaLayout::training();
+        let mut caster = Encounter::Boss.spawn(1, 99., 192.);
+        let motion = Motion::EnemyQuake;
+        let warning = motion.warning().unwrap();
+        let mut rider = Actor::new_player(2, Role::Swordsman, 99., 173.);
+        rider.ground_elevation = 12.;
+        rider.elevation = 12.;
+        rider.combat_chances.evasion_per_luck = 0.;
+        let mut jumping = Actor::new_player(3, Role::Swordsman, 99., 173.);
+        jumping.ground_elevation = 12.;
+        jumping.elevation = 30.;
+        jumping.jump_ms = Some(100.);
+        let mut victims = BTreeMap::from([(2, rider), (3, jumping)]);
+        let area = plan(
+            &caster,
+            &victims[&2],
+            motion,
+            Direction::North,
+            warning,
+            &layout,
+        )
+        .unwrap();
+        caster.start(motion, Direction::North);
+        caster.pose = 4;
+        caster.threat = Some(Threat {
+            area,
+            active_area: None,
+            target: None,
+            traveled: 0.,
+        });
+        let mut rng = StdRng::seed_from_u64(0);
+        strike(&mut caster, &mut victims, warning, 100, &mut rng, &layout);
+        assert!(victims[&2].hp < 200);
+        assert_eq!(victims[&3].hp, 200);
     }
 
     #[test]

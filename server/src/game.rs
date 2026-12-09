@@ -36,6 +36,7 @@ pub use surge::MULTIPLIER as SURGE_MULTIPLIER;
 use surge::Surge;
 
 pub const STEP: f32 = 1000.0 / 30.0;
+const ATTACK_HEIGHT: f32 = 16.;
 const ONLINE_MOVE_SCALE: f32 = 0.90;
 const PLAYER_BASIC_REACH_SCALE: f32 = 1.45;
 const PLAYER_ATTACK_RANGE_SCALE: f32 = 0.85;
@@ -2205,16 +2206,21 @@ impl World {
                     Role::Mage | Role::Archer => 66.,
                     Role::Monk => 19.,
                     _ => 24.,
+                } + if target.ground_elevation > 0. {
+                    target.ground_elevation + 8.
+                } else {
+                    0.
                 };
                 if enemy.encounter.is_some() {
                     if !enemy.try_encounter_attack(target, direct, &self.arena.layout) {
                         heading = Some(self.arena.heading(enemy, target, direct));
                     }
                 } else if dx.hypot(dy) <= range
-                    && self
-                        .arena
-                        .layout
-                        .clear_path((enemy.x, enemy.y), (target.x, target.y))
+                    && self.arena.layout.clear_attack_path(
+                        (enemy.x, enemy.y),
+                        (target.x, target.y),
+                        ATTACK_HEIGHT,
+                    )
                 {
                     if enemy.rest == 0. {
                         enemy.start(Motion::Attack, direct);
@@ -2569,7 +2575,11 @@ impl AttackFrame<'_> {
         }
         let reachable = |x: f32, y: f32| {
             (actor.x - x).hypot(actor.y - y) <= 190.
-                && self.layout.clear_path((actor.x, actor.y), (x, y))
+                && self.layout.clear_attack_path(
+                    (actor.x, actor.y),
+                    (x, y),
+                    ATTACK_HEIGHT + actor.ground_elevation,
+                )
         };
         let target = victims
             .values()
@@ -2906,7 +2916,7 @@ impl AttackFrame<'_> {
                         cast,
                         player,
                         damage,
-                        height_z: elevation,
+                        height_z: elevation + ATTACK_HEIGHT,
                         left: flight * range_scale,
                         pierce: if actor.role == Role::Archer {
                             1
@@ -2948,6 +2958,17 @@ impl AttackFrame<'_> {
                     } else {
                         effects.iter().any(|effect| {
                             effect.hits(assets, victim)
+                                || (!player
+                                    && victim.ground_elevation > 0.
+                                    && victim.jump_ms.is_none()
+                                    && self.layout.clear_attack_path(
+                                        (actor.x, actor.y),
+                                        (victim.x, victim.y),
+                                        ATTACK_HEIGHT,
+                                    )
+                                    && effect
+                                        .reaching_up(victim.ground_elevation)
+                                        .hits(assets, victim))
                                 || (dash && effect.shifted(trail_x, trail_y).hits(assets, victim))
                         })
                     }
@@ -3189,6 +3210,22 @@ impl<'a> Contact<'a> {
         Self {
             area: self.area.at(x, y),
             center: (self.center.0 + x, self.center.1 + y),
+            ..*self
+        }
+    }
+
+    fn reaching_up(&self, height: f32) -> Self {
+        let scale = 1. + height.min(16.) / 40.;
+        Self {
+            area: Rect {
+                x: self.center.0 + (self.area.x - self.center.0) * scale,
+                y: self.center.1 + (self.area.y - self.center.1) * scale - height,
+                width: self.area.width * scale,
+                height: self.area.height * scale,
+            },
+            center: (self.center.0, self.center.1 - height),
+            extent: self.extent * scale,
+            filled: true,
             ..*self
         }
     }
@@ -5317,6 +5354,98 @@ mod tests {
         enemy.rest = 10_000.;
         world.enemies.insert(id, enemy);
         id
+    }
+
+    #[test]
+    fn ordinary_enemies_attack_platform_riders_from_every_side() {
+        let props: Vec<_> = ArenaLayout::training()
+            .active_obstacles()
+            .filter(|p| p.standable)
+            .copied()
+            .collect();
+        for prop in props {
+            for role in [Role::Swordsman, Role::Monk, Role::Saint, Role::Mage] {
+                let cx = prop.rect.x + prop.rect.width / 2.;
+                let cy = prop.rect.y + prop.rect.height / 2.;
+                for (x, y) in [
+                    (prop.rect.x - 9., cy),
+                    (prop.rect.x + prop.rect.width + 9., cy),
+                    (cx, prop.rect.y - 7.),
+                    (cx, prop.rect.y + prop.rect.height + 6.),
+                ] {
+                    let (mut world, id) = training(Role::Swordsman, cx);
+                    world.targets.clear();
+                    world.pickup = None;
+                    let player = world.players.get_mut(&id).unwrap();
+                    player.y = cy;
+                    player.ground_elevation = prop.elevation;
+                    player.elevation = prop.elevation;
+                    player.combat_chances.evasion_per_luck = 0.;
+                    let victim_hp = player.hp;
+                    let enemy = world.id();
+                    let mut actor = Actor::new(enemy, role, x, y, 200);
+                    actor.speed = 0.;
+                    actor.rest = 0.;
+                    world.enemies.insert(enemy, actor);
+                    assert!(!world.arena.layout.clear_path((x, y), (cx, cy)));
+                    assert!(
+                        world
+                            .arena
+                            .layout
+                            .clear_attack_path((x, y), (cx, cy), ATTACK_HEIGHT)
+                    );
+                    assert!(
+                        (0..65).any(|_| {
+                            world.step(assets());
+                            world.players[&id].hp < victim_hp
+                        }),
+                        "{role:?} at {x},{y} could not hit platform at {cx},{cy}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn approaching_enemies_keep_closing_until_they_can_damage_a_platform_rider() {
+        for role in [Role::Swordsman, Role::Monk, Role::Saint, Role::Mage] {
+            let (mut world, id) = training(Role::Swordsman, 216.);
+            world.targets.clear();
+            world.pickup = None;
+            let player = world.players.get_mut(&id).unwrap();
+            player.y = 124.5;
+            player.ground_elevation = 14.;
+            player.elevation = 14.;
+            player.combat_chances.evasion_per_luck = 0.;
+            let hp = player.hp;
+            let enemy = world.id();
+            let mut mob = Actor::new(enemy, role, 315., 124.5, 200);
+            mob.speed = 55.;
+            mob.rest = 0.;
+            world.enemies.insert(enemy, mob);
+            assert!(
+                (0..150).any(|_| {
+                    world.step(assets());
+                    world.players[&id].hp < hp
+                }),
+                "{role:?} stopped outside actual attack reach"
+            );
+        }
+    }
+
+    #[test]
+    fn attack_sight_over_low_props_still_stops_at_tall_barriers() {
+        let mut layout = ArenaLayout::training();
+        assert!(!layout.clear_path((99., 200.), (99., 170.)));
+        assert!(layout.clear_attack_path((99., 200.), (99., 170.), ATTACK_HEIGHT));
+        let prop = layout
+            .obstacles
+            .iter_mut()
+            .find(|p| p.rect.x == 81.)
+            .unwrap();
+        prop.elevation = 64.;
+        prop.standable = false;
+        assert!(!layout.clear_attack_path((99., 200.), (99., 170.), ATTACK_HEIGHT));
     }
 
     #[test]

@@ -861,7 +861,7 @@ function mageShot(actor, motion, direction) {
   const pivotY = air ? actor.y - elevation - 16 : Math.round(actor.y - actor.elevation) - 16;
   const scale = attackRangeScale(actor);
   return {
-    actor, motion, release, active: Boolean(best), dx, dy, angle, heightZ:elevation,
+    actor, motion, release, active: Boolean(best), dx, dy, angle, heightZ:elevation+16,
     x: pivotX + dx * 12 * scale, y: pivotY + dy * 12 * scale,
     width: (sourceX ? length : thickness) * scale, height: (sourceX ? thickness : length) * scale,
     remaining: (air ? airBoltFlight : ((12 + length / 2 + (actor.role === "archer" ? 170 : owned ? (ultimate ? 150 : 90) : (ultimate ? 130 : 76)))
@@ -1391,7 +1391,7 @@ function advanceSpirits(actor,elapsed) {
   actor.summonCooldownMs = Math.max(0,(actor.summonCooldownMs ?? 0)-elapsed);
   if(!actor.hp || !actor.summonMs) { actor.summonCount=0;actor.summonMs=0;return; }
   if(actor.summonCooldownMs || result)return;
-  const reachable = v => Math.hypot(v.x-actor.x,v.y-actor.y)<=190 && clearPath(actor,v);
+  const reachable = v => Math.hypot(v.x-actor.x,v.y-actor.y)<=190 && attackPathClear(actor,v,obstacles);
   const victim=(actor===player?enemies:[player]).filter(v=>v.hp&&v.elevation<15&&reachable(v))
     .sort((a,b)=>Math.hypot(a.x-actor.x,a.y-actor.y)-Math.hypot(b.x-actor.x,b.y-actor.y))[0];
   const target=victim??(actor===player?targets.find(reachable):null);
@@ -1679,6 +1679,17 @@ function spreadContact(effects, hurt, victim) {
   return null;
 }
 
+function platformMeleeEffects(actor,victim,effects) {
+  const height=victim.groundElevation??0;
+  if(actor===player||actor.onlinePeer||height<=0||victim.air||!attackPathClear(actor,victim,obstacles))return [];
+  const scale=1+Math.min(16,height)/40;
+  return effects.map(effect=>{
+    const px=effect.pivotX??actor.x,py=effect.pivotY??(actor.y-(actor.elevation??0)-15);
+    const transform=box=>({x:px+(box.x-px)*scale,y:py+(box.y-py)*scale-height,width:box.width*scale,height:box.height*scale});
+    return {...effect,bounds:transform(effect.bounds),layout:effect.layout?transform(effect.layout):undefined,pivotY:py-height,filled:true};
+  });
+}
+
 function meleeHits(actor) {
   if (result || !actor.hp) return;
   const effects = attackEffects(actor);
@@ -1690,7 +1701,7 @@ function meleeHits(actor) {
   for (const victim of actor === player ? enemies : [player]) {
     const hurt = victim.hp && currentBox(victim, "hurtbox");
     if (!hurt || sequence.hit.has(victim)) continue;
-    const impact = shape ? contact(hurt) : spreadContact(effects, hurt, victim);
+    const impact = shape ? contact(hurt) : spreadContact([...effects,...platformMeleeEffects(actor,victim,effects)], hurt, victim);
     if (!impact) continue;
     hits.push({ victim, impact });
   }
@@ -1725,7 +1736,7 @@ function insideGround(point, area) {
 }
 
 function groundVictims(actor, area) {
-  return (actor === player ? enemies : [player]).filter(victim => victim.hp && victim.elevation <= 1 && insideGround(victim, area));
+  return (actor === player ? enemies : [player]).filter(victim => victim.hp && victim.elevation-(victim.groundElevation??0) <= 1 && insideGround(victim, area));
 }
 
 function groundHits(actor, area, knockback, travel) {
@@ -2155,8 +2166,11 @@ function pointToward(actor, point) {
 }
 
 function meleeReach(actor, direction, victim, hurt) {
-  return clipFor(actor, ACTION.ATTACK, direction).frames.some((frame, pose) =>
-    frame.boxes.hitbox && contactPoint(attackEffect(actor, ACTION.ATTACK, direction, pose), hurt, victim));
+  return clipFor(actor, ACTION.ATTACK, direction).frames.some((frame, pose) => {
+    if(!frame.boxes.hitbox)return false;
+    const effect=attackEffect(actor,ACTION.ATTACK,direction,pose);
+    return effect && spreadContact([effect,...platformMeleeEffects(actor,victim,[effect])],hurt,victim);
+  });
 }
 
 function projectileReach(actor, direction, victim, hurt) {
@@ -2268,7 +2282,7 @@ function attackDirection(enemy) {
   const behavior = characterCombat[enemy.role].action(ACTION.ATTACK);
   for (const direction of attackDirectionOrder[preferred]) {
     const bounds = attackEnvelope(enemy.role, direction);
-    if (bounds && (x + bounds.right <= hurt.x || x + bounds.left >= hurt.x + hurt.width ||
+    if (!(player.groundElevation>0) && bounds && (x + bounds.right <= hurt.x || x + bounds.left >= hurt.x + hurt.width ||
       y + bounds.bottom <= hurt.y || y + bounds.top >= hurt.y + hurt.height)) continue;
     if (behavior.canReach(actionWorld, enemy, direction, player, hurt)) return direction;
   }
@@ -2283,7 +2297,7 @@ function updateEnemy(enemy, elapsed, index) {
   }
   if (enemy.recoveryIn > 0) return;
   const encounters = enemy.encounter?.patterns;
-  const directPath = clearPath(enemy, player);
+  const directPath = attackPathClear(enemy, player,obstacles);
   let motion = ACTION.ATTACK;
   let aim;
   if (encounters) {

@@ -430,6 +430,15 @@ impl ArenaLayout {
                 .active_obstacles()
                 .all(|wall| !cuts_wall(from, to, wall.rect))
     }
+
+    pub(super) fn clear_attack_path(&self, from: (f32, f32), to: (f32, f32), height: f32) -> bool {
+        let (walk_x, walk_y) = self.walk_bounds();
+        walk_x.contains(&to.0)
+            && walk_y.contains(&to.1)
+            && self
+                .active_obstacles()
+                .all(|wall| wall.elevation <= height + 0.01 || !cuts_wall(from, to, wall.rect))
+    }
 }
 
 fn scenario_grove(id: ScenarioId, region: usize) -> bool {

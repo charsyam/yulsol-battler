@@ -53,8 +53,8 @@ function clearPath(){return !wall;}function invulnerable(){return false;}
 function combatStats(a){return a.stats??profiles[a.role];}
 function applyDamage(a,v,{amount}){v.hp-=amount;hits++;}
 advanceSpirits(player,33);assert.equal(hits,1);advanceSpirits(player,500);assert.equal(hits,1);
-wall=true;advanceSpirits(player,500);assert.equal(hits,1);
-wall=false;advanceSpirits(player,33);assert.equal(hits,2);
+obstacles=[{x:220,y:180,width:10,height:40,elevation:64}];advanceSpirits(player,500);assert.equal(hits,1);
+obstacles=[];advanceSpirits(player,33);assert.equal(hits,2);
 enemies[0].x=800;advanceSpirits(player,950);assert.equal(hits,2);
 advanceSpirits(player,9000);assert.equal(player.summonCount,0);
 `,context);

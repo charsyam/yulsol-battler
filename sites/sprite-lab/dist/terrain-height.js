@@ -43,3 +43,16 @@ function attackElevation(actor,air=false) {
   const floor=actor.groundElevation??0;
   return floor+((actor.elevation??0)-floor)*(air ? .45 : 1);
 }
+
+function attackPathClear(from,to,props) {
+  const height=16+Math.min(from.groundElevation??0,to.groundElevation??0);
+  return props.every(prop=>{
+    if(obstacleElevation(prop)<=height+.01)return true;
+    let low=0,high=1;
+    for(const[start,end,min,max]of [[from.x,to.x,prop.x-8,prop.x+prop.width+8],[from.y,to.y,prop.y-6,prop.y+prop.height+5]]){
+      if(start===end){if(start<=min||start>=max)return true;}
+      else{const a=(min-start)/(end-start),b=(max-start)/(end-start);low=Math.max(low,Math.min(a,b));high=Math.min(high,Math.max(a,b));if(low>=high)return true;}
+    }
+    return low>=high;
+  });
+}
