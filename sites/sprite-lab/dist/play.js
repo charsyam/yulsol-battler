@@ -1418,16 +1418,86 @@ function drawClassCompanions(actor,x,y) {
   if(actor.guardMs>0){ctx.save();ctx.strokeStyle="#a5dcff";ctx.fillStyle="#6aa5eb30";ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(x-17,y-40);ctx.lineTo(x+17,y-40);ctx.lineTo(x+13,y-12);ctx.lineTo(x,y-3);ctx.lineTo(x-13,y-12);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
   if(!(actor.summonMs>0))return;
-  ctx.save();
-  for(let i=0;i<(actor.summonCount??0);i++){
-    const angle=i*Math.PI*2/Math.max(1,actor.summonCount)-Math.PI/2;
-    const sx=x+Math.cos(angle)*29,sy=y-21+Math.sin(angle)*16;
-    ctx.fillStyle="#3fc3ac";ctx.beginPath();ctx.moveTo(sx-7,sy);ctx.quadraticCurveTo(sx-9,sy-17,sx,sy-16);
-    ctx.quadraticCurveTo(sx+12,sy-16,sx+7,sy);ctx.lineTo(sx+2,sy+5);ctx.lineTo(sx-2,sy+2);ctx.closePath();ctx.fill();
-    ctx.fillStyle="#ecfff2";ctx.fillRect(sx-4,sy-10,3,4);ctx.fillRect(sx+2,sy-10,3,4);
-    if(actor.summonPulseMs>0&&actor.summonTarget){ctx.beginPath();ctx.moveTo(sx,sy-5);ctx.lineTo(actor.summonTarget[0],actor.summonTarget[1]-15);
-      ctx.strokeStyle="#9ffff0";ctx.lineWidth=2;ctx.globalAlpha=actor.summonPulseMs/250;ctx.stroke();ctx.globalAlpha=1;}
+  const count=Math.min(3,actor.summonCount??0);
+  if(!count)return;
+  const reduced=motionPreference.matches,now=reduced?0:performance.now();
+  const pulse=Math.max(0,Math.min(1,(actor.summonPulseMs??0)/250));
+  const spirits=Array.from({length:count},(_,i)=>{
+    const angle=i*Math.PI*2/count-Math.PI/2+Math.sin(now/1300+i)*.10;
+    return {x:x+Math.cos(angle)*30,y:y-27+Math.sin(angle)*16+Math.sin(now/450+i*2)*2,look:spiritLooks[i]};
+  });
+  const fade=Math.min(1,actor.summonMs/450);
+  ctx.save();ctx.globalAlpha=fade;
+  if(pulse&&actor.summonTarget){
+    const [tx,foot]=actor.summonTarget,ty=foot-15;
+    ctx.save();ctx.globalCompositeOperation="screen";
+    for(const spirit of spirits){
+      ctx.beginPath();ctx.moveTo(spirit.x,spirit.y);ctx.lineTo(tx,ty);
+      ctx.strokeStyle=spirit.look.glow;ctx.lineWidth=5;ctx.globalAlpha=pulse*.22*fade;ctx.stroke();
+      ctx.strokeStyle=spirit.look.light;ctx.lineWidth=1.5;ctx.globalAlpha=pulse*.85*fade;ctx.stroke();
+    }
+    ctx.translate(tx,ty);ctx.globalAlpha=pulse*fade;
+    ctx.fillStyle="#d6fff3";ctx.beginPath();
+    const reach=7+(1-pulse)*5;
+    ctx.moveTo(0,-reach);ctx.lineTo(2,-2);ctx.lineTo(reach,0);ctx.lineTo(2,2);
+    ctx.lineTo(0,reach);ctx.lineTo(-2,2);ctx.lineTo(-reach,0);ctx.lineTo(-2,-2);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#c8fff0";ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,4+(1-pulse)*8,0,Math.PI*2);ctx.stroke();ctx.restore();
   }
+  for(const [index,spirit] of spirits.entries())drawSummonedSpirit(spirit.x,spirit.y,spirit.look,now,index,pulse,reduced);
+  ctx.restore();
+}
+
+const spiritLooks=[
+  {dark:"#164e68",body:"#39c7c0",light:"#c3fff0",glow:"#5cebd1",accent:"#f6dc8e"},
+  {dark:"#46306e",body:"#ad80ed",light:"#f1ddff",glow:"#c6a1ff",accent:"#95edff"},
+  {dark:"#795033",body:"#edba64",light:"#fff0bb",glow:"#ffd982",accent:"#b6fff1"},
+];
+
+function drawSummonedSpirit(x,y,look,now,index,pulse,reduced) {
+  const opacity=ctx.globalAlpha;
+  ctx.save();ctx.translate(Math.round(x),Math.round(y));
+  const sway=Math.sin(now/540+index)*2,shine=.85+Math.sin(now/650+index)*.1;
+  ctx.save();ctx.globalCompositeOperation="screen";
+  for(const [radius,alpha] of [[19,.07],[14,.12],[10,.16]]){
+    ctx.fillStyle=look.glow;ctx.globalAlpha=opacity*alpha*shine*(1+pulse*.5);
+    ctx.beginPath();ctx.ellipse(0,0,radius,radius*.85,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+  // A bounded ribbon and motes keep the caster and nearby hitboxes readable.
+  for(let trail=3;trail>0;trail--){
+    ctx.globalAlpha=opacity*(.08+(3-trail)*.07);ctx.fillStyle=look.glow;
+    ctx.beginPath();ctx.ellipse(sway+trail*2,8+trail*3,4-trail*.55,2,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=opacity;
+  ctx.save();ctx.translate(0,8);ctx.strokeStyle=look.glow;ctx.lineWidth=1;ctx.globalAlpha=opacity*.65;
+  ctx.beginPath();ctx.ellipse(0,0,12+pulse*3,4+pulse,0,0,Math.PI*2);ctx.stroke();
+  for(let rune=0;rune<4;rune++){
+    const angle=now/1600+rune*Math.PI/2+index;
+    const rx=Math.cos(angle)*12,ry=Math.sin(angle)*4;
+    ctx.fillStyle=rune%2?look.accent:look.light;ctx.fillRect(Math.round(rx)-1,Math.round(ry)-1,2,2);
+  }
+  ctx.restore();
+  ctx.fillStyle=look.dark;ctx.strokeStyle=look.light;ctx.lineWidth=.7;
+  ctx.beginPath();ctx.moveTo(-6,-7);ctx.quadraticCurveTo(-12,-4,-14,4);ctx.lineTo(-7,2);
+  ctx.moveTo(6,-7);ctx.quadraticCurveTo(12,-4,14,4);ctx.lineTo(7,2);ctx.fill();ctx.stroke();
+  ctx.fillStyle=look.body;ctx.strokeStyle=look.dark;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,-13);ctx.quadraticCurveTo(-10,-10,-8,1);
+  ctx.quadraticCurveTo(-6,7,sway+1,13);ctx.quadraticCurveTo(2,6,7,3);
+  ctx.quadraticCurveTo(12,-7,0,-13);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle=look.light;ctx.globalAlpha=opacity*.42;
+  ctx.beginPath();ctx.moveTo(0,-11);ctx.quadraticCurveTo(-6,-8,-4,1);ctx.lineTo(sway+1,10);
+  ctx.quadraticCurveTo(0,2,4,-3);ctx.closePath();ctx.fill();ctx.globalAlpha=opacity;
+  ctx.fillStyle=look.accent;ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(4,-1);ctx.lineTo(0,5);ctx.lineTo(-4,-1);ctx.closePath();ctx.fill();
+  ctx.fillStyle=look.light;ctx.fillRect(-1,-4,2,6);
+  ctx.fillStyle=look.dark;ctx.fillRect(-5,-7,2,3);ctx.fillRect(3,-7,2,3);
+  ctx.fillStyle="#ffffff";ctx.fillRect(-5,-7,1,1);ctx.fillRect(3,-7,1,1);
+  ctx.strokeStyle=look.accent;ctx.lineWidth=1;
+  ctx.beginPath();ctx.ellipse(0,-14,6,2,-.2,0,Math.PI*2);ctx.stroke();
+  const sparklePhase=reduced ? .5 : (now/1400+index*.31)%1;
+  ctx.globalAlpha=opacity*(.3+Math.sin(sparklePhase*Math.PI)*.6);ctx.fillStyle=look.light;
+  const sparkX=13,sparkY=-10-sparklePhase*5;
+  ctx.fillRect(sparkX-2,sparkY,5,1);ctx.fillRect(sparkX,sparkY-2,1,5);ctx.globalAlpha=opacity;
+  if(pulse){ctx.globalAlpha=opacity*pulse*.65;ctx.strokeStyle=look.light;ctx.beginPath();ctx.arc(0,-1,10+(1-pulse)*7,0,Math.PI*2);ctx.stroke();}
   ctx.restore();
 }
 
