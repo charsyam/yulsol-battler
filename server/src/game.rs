@@ -19,6 +19,7 @@ mod score;
 mod settings;
 mod stats;
 mod surge;
+mod survival_ai;
 mod terrain_height;
 pub use arena::ArenaLayout;
 use arena::{
@@ -2363,19 +2364,30 @@ impl World {
                     if !enemy.try_encounter_attack(target, direct, &self.arena.layout) {
                         heading = Some(self.arena.heading(enemy, target, direct));
                     }
-                } else if dx.hypot(dy) <= range
-                    && self.arena.layout.clear_attack_path(
-                        (enemy.x, enemy.y),
-                        (target.x, target.y),
-                        ATTACK_HEIGHT,
-                    )
-                {
-                    if enemy.rest == 0. {
+                } else {
+                    let can_attack = dx.hypot(dy) <= range
+                        && self.arena.layout.clear_attack_path(
+                            (enemy.x, enemy.y),
+                            (target.x, target.y),
+                            ATTACK_HEIGHT,
+                        );
+                    if can_attack && enemy.rest == 0. {
                         enemy.start(Motion::Attack, direct);
                         enemy.rest = 1080. + (enemy.id % 4) as f32 * 140.;
+                    } else {
+                        if self.mode == RoomMode::Survival {
+                            heading = survival_ai::heading(
+                                enemy,
+                                target,
+                                &self.arena.layout,
+                                range,
+                                self.tick,
+                            );
+                        }
+                        if heading.is_none() && !can_attack {
+                            heading = Some(self.arena.heading(enemy, target, direct));
+                        }
                     }
-                } else {
-                    heading = Some(self.arena.heading(enemy, target, direct));
                 }
             }
             enemy.step(assets, &self.arena.layout, heading, self.tick);
@@ -4879,6 +4891,74 @@ mod tests {
                     .count(),
                 1
             );
+        }
+    }
+
+    #[test]
+    fn survival_ranged_repositions_but_scenario_keeps_its_attack_behavior() {
+        for mode in [RoomMode::Survival, RoomMode::Scenario] {
+            let (mut world, id) = training(Role::Swordsman, 230.);
+            world.mode = mode;
+            let enemy_id = world.id();
+            let mut enemy = Actor::new(enemy_id, Role::Mage, 200., 211., 14);
+            enemy.rest = 500.;
+            world.enemies.insert(enemy_id, enemy);
+            world.step(assets());
+            if mode == RoomMode::Survival {
+                assert!(world.enemies[&enemy_id].x < 200.);
+            } else {
+                assert_eq!(world.enemies[&enemy_id].x, 200.);
+            }
+            // A ready attack takes priority over retreating, with the same cooldown.
+            world.enemies.get_mut(&enemy_id).unwrap().rest = 0.;
+            world.step(assets());
+            assert_eq!(world.enemies[&enemy_id].motion, Motion::Attack);
+            assert!(world.enemies[&enemy_id].rest > 1000.);
+            assert_eq!(world.players[&id].hp, PLAYER_HP);
+        }
+    }
+
+    #[test]
+    fn survival_tactics_never_follow_dead_or_hidden_players() {
+        for hidden in [false, true] {
+            let (mut world, id) = training(Role::Assassin, 230.);
+            if hidden {
+                world.players.get_mut(&id).unwrap().stealth_ms = 3000;
+            } else {
+                world.players.get_mut(&id).unwrap().hp = 0;
+            }
+            let enemy_id = world.id();
+            let mut enemy = Actor::new(enemy_id, Role::Mage, 200., 211., 14);
+            enemy.rest = 500.;
+            world.enemies.insert(enemy_id, enemy);
+            world.step(assets());
+            assert_eq!(world.enemies[&enemy_id].x, 200.);
+            assert_eq!(world.enemies[&enemy_id].y, 211.);
+            assert_eq!(world.enemies[&enemy_id].motion, Motion::Idle);
+        }
+    }
+
+    #[test]
+    fn survival_melee_approach_slots_eventually_reach_attack_range() {
+        for slot in 0..8 {
+            let (mut world, id) = training(Role::Swordsman, 240.);
+            world.players.get_mut(&id).unwrap().y = 160.;
+            let mut layout = ArenaLayout::training();
+            layout.obstacles.clear();
+            world.arena = Arena::new(layout);
+            let enemy_id = 1000 + slot;
+            let mut enemy = Actor::new(enemy_id, Role::Monk, 140., 160., 14);
+            enemy.rest = 0.;
+            world.enemies.insert(enemy_id, enemy);
+            let mut attacked = false;
+            for _ in 0..240 {
+                world.step(assets());
+                if world.enemies[&enemy_id].motion == Motion::Attack {
+                    attacked = true;
+                    break;
+                }
+            }
+            assert!(attacked, "approach slot {slot} never attacked");
         }
     }
 
