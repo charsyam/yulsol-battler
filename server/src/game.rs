@@ -41,6 +41,7 @@ use surge::Surge;
 
 pub const STEP: f32 = 1000.0 / 30.0;
 const ATTACK_HEIGHT: f32 = 16.;
+const RESPAWN_PROTECTION_MS: u32 = 5000;
 const ONLINE_MOVE_SCALE: f32 = 0.90;
 const PLAYER_BASIC_REACH_SCALE: f32 = 1.45;
 const PLAYER_ATTACK_RANGE_SCALE: f32 = 0.85;
@@ -1034,7 +1035,7 @@ impl Actor {
             {
                 if self.role == Role::Saint {
                     self.ultimate_ms = 6000;
-                    self.protection_ms = 2000;
+                    self.protection_ms = self.protection_ms.max(2000);
                     self.impulse = (0., 0.);
                     self.flash = 0.;
                     return;
@@ -2084,6 +2085,7 @@ impl World {
                 respawned.growth_cooldown_until = actor.growth_cooldown_until;
                 respawned.last_chat = actor.last_chat;
                 respawned.dodge_until = self.tick + self.settings.timings.protection_ticks();
+                respawned.protection_ms = self.settings.timings.respawn_protection_ms;
                 *actor = respawned;
             }
             Command::Companion { .. } => {}
@@ -4132,6 +4134,59 @@ mod tests {
     }
 
     #[test]
+    fn respawn_protection_blocks_all_damage_for_five_seconds_even_after_actions() {
+        let (mut world, id) = training(Role::Saint, 216.);
+        world.arena.layout.obstacles.clear();
+        world.players.get_mut(&id).unwrap().hp = 0;
+        world.players.get_mut(&id).unwrap().respawn_at = Some(world.room_tick);
+        world.command(id, Command::Respawn);
+        assert_eq!(world.players[&id].protection_ms, 5000);
+        input(&mut world, id, 1, None, Some(Action::Ultimate));
+        assert_eq!(world.players[&id].protection_ms, 5000);
+        input(
+            &mut world,
+            id,
+            2,
+            Some(Direction::East),
+            Some(Action::Attack),
+        );
+        let start_x = world.players[&id].x;
+        for _ in 0..150 {
+            let actor = world.players.get_mut(&id).unwrap();
+            assert!(actor.visible_immunity());
+            for impact in [
+                Impact::Normal(Direction::West),
+                Impact::Storm(Direction::West),
+                Impact::Seal(Direction::West),
+            ] {
+                assert!(!actor.damage(20, impact, world.tick));
+            }
+            // Ground hazards check with MAX to bypass ordinary hit recovery.
+            assert!(!actor.can_take_damage(Impact::Normal(Direction::West), u64::MAX));
+            world.step(assets());
+        }
+        assert!(world.players[&id].x > start_x);
+        for _ in 0..3 {
+            world.step(assets());
+        }
+        let actor = world.players.get_mut(&id).unwrap();
+        assert_eq!(actor.protection_ms, 0);
+        assert!(actor.damage(20, Impact::Normal(Direction::West), world.tick));
+    }
+
+    #[test]
+    fn teammate_rescue_and_checkpoint_restart_grant_five_second_immunity() {
+        for hp_percent in [40, 100] {
+            let (mut world, id) = training(Role::Swordsman, 216.);
+            let actor = world.players.get_mut(&id).unwrap();
+            actor.hp = 0;
+            fortress::restore(actor, SPAWN, hp_percent, world.tick);
+            assert_eq!(actor.protection_ms, 5000);
+            assert!(!actor.damage(20, Impact::Storm(Direction::West), world.tick));
+        }
+    }
+
+    #[test]
     fn other_roles_keep_stationary_ultimate_movement() {
         for role in [Role::Mage] {
             let (mut world, id) = training(role, 216.);
@@ -5343,7 +5398,7 @@ mod tests {
         let first = &world.players[&attacker];
         let second = &world.players[&opponent];
         assert!(distance_sq(first.x, first.y, second.x, second.y) > 120. * 120.);
-        world.tick = 40;
+        world.tick = world.settings.timings.protection_ticks();
         for (id, x, hp) in [(attacker, 216., 150), (opponent, 238., 1)] {
             let actor = world.players.get_mut(&id).unwrap();
             (actor.x, actor.y, actor.hp) = (x, 211., hp);
@@ -5389,7 +5444,7 @@ mod tests {
         let attacker = world.join("마법사");
         let opponent = world.join("상대");
         world.command(attacker, Command::Role { role: Role::Mage });
-        world.tick = 40;
+        world.tick = world.settings.timings.protection_ticks();
         let mage = world.players.get_mut(&attacker).unwrap();
         (mage.x, mage.y) = (205., 211.);
         let rival = world.players.get_mut(&opponent).unwrap();
@@ -5417,7 +5472,7 @@ mod tests {
         let saint = world.join("성자");
         let opponent = world.join("상대");
         world.command(saint, Command::Role { role: Role::Saint });
-        world.tick = 40;
+        world.tick = world.settings.timings.protection_ticks();
         for (id, x) in [(saint, 216.), (opponent, 430.)] {
             let actor = world.players.get_mut(&id).unwrap();
             (actor.x, actor.y, actor.hp) = (x, 211., 130);
@@ -6456,7 +6511,7 @@ mod tests {
             (actor.x, actor.y, actor.hp) = (x, y, 1);
             rivals.push(id);
         }
-        world.tick = 40;
+        world.tick = world.settings.timings.protection_ticks();
         let mut settings = world.settings;
         settings.combat.critical_per_luck = 0.;
         settings.combat.evasion_per_luck = 0.;

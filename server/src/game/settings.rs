@@ -111,7 +111,7 @@ impl Default for GameSettings {
             timings: GameTimings {
                 respawn_limit: default_respawn_limit(),
                 respawn_delay_ms: 1500,
-                respawn_protection_ms: 1200,
+                respawn_protection_ms: super::RESPAWN_PROTECTION_MS,
                 storm_seconds: 60,
                 wave_seconds: 10,
                 recovery_seconds: 30,

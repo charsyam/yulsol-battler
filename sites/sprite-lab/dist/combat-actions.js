@@ -268,7 +268,7 @@ class DivineProtectionAction extends BattleAction {
     return this.clips.get(actions);
   }
 
-  start(world, actor) { actor.protectionMs = 2000; }
+  start(world, actor) { actor.protectionMs = Math.max(actor.protectionMs ?? 0, 2000); }
   invulnerable(actor) { return actor.protectionMs > 0; }
   drawEffect() {}
 }

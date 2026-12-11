@@ -172,7 +172,7 @@ class OnlinePrediction {
     } else if (free && action === ACTION.ULTIMATE && state.ultimateMs <= 0) {
       motion = action;
       if (state.role === "saint") {
-        state.protectionMs = 2000;
+        state.protectionMs = Math.max(state.protectionMs ?? 0, 2000);
         state.ultimateMs = 6000;
         return;
       }

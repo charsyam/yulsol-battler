@@ -501,7 +501,8 @@ pub(super) fn restore(actor: &mut Actor, position: (f32, f32), hp_percent: u16, 
         fresh.elevation = actor.ground_elevation;
     }
     fresh.hp = ((u32::from(fresh.max_hp) * u32::from(hp_percent)) / 100).max(1) as u16;
-    fresh.dodge_until = tick + 60;
+    fresh.protection_ms = super::RESPAWN_PROTECTION_MS;
+    fresh.dodge_until = tick + u64::from(super::RESPAWN_PROTECTION_MS) * 30 / 1000;
     *actor = fresh;
 }
 
